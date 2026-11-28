@@ -59,11 +59,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.postme.app.data.db.ChannelAccountEntity
+import com.postme.app.ui.platformIcon
 import com.postme.app.ui.theme.PostMeColors
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -159,6 +162,14 @@ fun ComposeScreen(
                                 },
                                 label = {
                                     Text("${acct.platform.displayName} (${acct.handle})", color = PostMeColors.Black)
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        painter = painterResource(platformIcon(acct.platform)),
+                                        contentDescription = acct.platform.displayName,
+                                        tint = Color.Unspecified,
+                                        modifier = Modifier.size(16.dp)
+                                    )
                                 },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = PostMeColors.Yellow,

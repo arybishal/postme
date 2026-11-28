@@ -3,6 +3,7 @@ package com.postme.app.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.postme.app.BuildConfig
 import com.postme.app.PostMeApp
 import com.postme.app.data.db.AppLogEntity
 import com.postme.app.data.db.ChannelAccountEntity
@@ -11,6 +12,9 @@ import com.postme.app.data.model.PlatformType
 import com.postme.app.data.model.PostStatus
 import com.postme.app.scheduler.BulkCsvParser
 import com.postme.app.social.ConnectionTestResult
+import com.postme.app.update.UpdateInfo
+import com.postme.app.update.UpdateManager
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -18,9 +22,19 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
+
+data class UpdateUiState(
+    val checking: Boolean = false,
+    val available: UpdateInfo? = null,
+    val downloading: Boolean = false,
+    val progress: Int = 0,
+    val downloadedFile: File? = null
+)
 
 class PostMeViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -43,6 +57,10 @@ class PostMeViewModel(application: Application) : AndroidViewModel(application) 
 
     private val _events = MutableSharedFlow<String>()
     val events = _events.asSharedFlow()
+
+    private val updateManager = UpdateManager(application, app.httpClient)
+    private val _updateState = MutableStateFlow(UpdateUiState())
+    val updateState: StateFlow<UpdateUiState> = _updateState.asStateFlow()
 
     val providers = app.providerRegistry.all()
 
@@ -285,5 +303,64 @@ class PostMeViewModel(application: Application) : AndroidViewModel(application) 
             logDao.clearAll()
             _events.emit("Logs cleared")
         }
+    }
+
+    fun checkForUpdate(background: Boolean = false) {
+        if (_updateState.value.checking || _updateState.value.downloading) return
+        _updateState.update { it.copy(checking = true) }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { updateManager.checkForUpdate(BuildConfig.VERSION_NAME) }
+            }
+            result.onSuccess { info ->
+                _updateState.update { it.copy(checking = false, available = info) }
+                if (info == null) {
+                    if (!background) _events.emit("PostMe is up to date")
+                } else {
+                    logDao.insert(
+                        AppLogEntity(
+                            level = "INFO",
+                            source = "Updates",
+                            message = "Update available: v${info.versionName}"
+                        )
+                    )
+                }
+            }.onFailure { error ->
+                _updateState.update { it.copy(checking = false) }
+                if (!background) _events.emit(error.message ?: "Update check failed")
+            }
+        }
+    }
+
+    fun downloadUpdate() {
+        val info = _updateState.value.available ?: return
+        if (_updateState.value.downloading) return
+        _updateState.update { it.copy(downloading = true, progress = 0) }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    updateManager.download(info) { percent ->
+                        _updateState.update { it.copy(progress = percent) }
+                    }
+                }
+            }
+            result.onSuccess { file ->
+                _updateState.update { it.copy(downloading = false, downloadedFile = file) }
+                logDao.insert(
+                    AppLogEntity(
+                        level = "INFO",
+                        source = "Updates",
+                        message = "Downloaded update v${info.versionName}"
+                    )
+                )
+            }.onFailure { error ->
+                _updateState.update { it.copy(downloading = false, progress = 0) }
+                _events.emit(error.message ?: "Update download failed")
+            }
+        }
+    }
+
+    fun dismissUpdate() {
+        _updateState.value = UpdateUiState()
     }
 }

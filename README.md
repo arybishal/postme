@@ -8,6 +8,7 @@
 - **Compose + Gemini AI:** Post title/name, caption, **Auto Post**, **Hashtags**, and **AI Image** generation via your Gemini API key, plus local Image/Video attachments.
 - **Open Channels List:** Configure and test Bluesky, Mastodon, X (Twitter), Telegram, Discord, Facebook Pages, Instagram, and Dev.to directly from your phone.
 - **On-Device Security:** All API keys, bot tokens, and OAuth secrets are encrypted locally via **Android Keystore (`EncryptedSharedPreferences`)**.
+- **In-App Updates:** PostMe checks GitHub Releases on launch, asks before downloading, and installs the new APK from inside the app.
 - **Copyable App Logs:** View and copy timestamped activity/error logs from Settings.
 
 ## Build & Test

@@ -46,13 +46,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.postme.app.data.db.ChannelAccountEntity
 import com.postme.app.data.model.PlatformType
 import com.postme.app.social.SocialProvider
+import com.postme.app.ui.platformIcon
 import com.postme.app.ui.theme.PostMeColors
 
 @Composable
@@ -117,11 +119,11 @@ fun ChannelsScreen(
                                             RoundedCornerShape(9.dp)
                                         )
                                 ) {
-                                    Text(
-                                        text = platformMonogram(provider.platform),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.Bold,
-                                        color = PostMeColors.Black
+                                    Icon(
+                                        painter = painterResource(platformIcon(provider.platform)),
+                                        contentDescription = provider.platform.displayName,
+                                        tint = Color.Unspecified,
+                                        modifier = Modifier.size(22.dp)
                                     )
                                 }
 
@@ -224,17 +226,6 @@ fun ChannelsScreen(
             }
         )
     }
-}
-
-private fun platformMonogram(platform: PlatformType): String = when (platform) {
-    PlatformType.BLUESKY -> "BS"
-    PlatformType.MASTODON -> "MA"
-    PlatformType.X_TWITTER -> "X"
-    PlatformType.TELEGRAM -> "TG"
-    PlatformType.DISCORD -> "DC"
-    PlatformType.FACEBOOK_PAGE -> "FB"
-    PlatformType.INSTAGRAM -> "IG"
-    PlatformType.DEV_TO -> "DEV"
 }
 
 @Composable

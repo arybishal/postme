@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -24,6 +25,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -55,6 +57,9 @@ fun SettingsScreen(
     initialGeminiKey: String,
     initialMediaHost: Pair<String, String>,
     logs: List<AppLogEntity>,
+    currentVersion: String,
+    checkingUpdate: Boolean,
+    onCheckForUpdate: () -> Unit,
     onSaveGeminiKey: (String) -> Unit,
     onSaveMediaHost: (String, String) -> Unit,
     onClearLogs: () -> Unit,
@@ -260,6 +265,43 @@ fun SettingsScreen(
                             }
                         }
                     }
+                }
+            }
+        }
+
+        // App Updates
+        Card(
+            colors = CardDefaults.cardColors(containerColor = PostMeColors.White),
+            border = BorderStroke(0.8.dp, PostMeColors.Hairline),
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("App Updates", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    "Installed version $currentVersion. PostMe checks for updates when the app opens.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                OutlinedButton(
+                    onClick = onCheckForUpdate,
+                    enabled = !checkingUpdate,
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = PostMeColors.SurfaceSubtle,
+                        contentColor = PostMeColors.Black
+                    ),
+                    border = BorderStroke(0.8.dp, PostMeColors.Hairline),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    if (checkingUpdate) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(14.dp),
+                            strokeWidth = 2.dp,
+                            color = PostMeColors.Black
+                        )
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Text(if (checkingUpdate) "Checking for Updates..." else "Check for Updates")
                 }
             }
         }
