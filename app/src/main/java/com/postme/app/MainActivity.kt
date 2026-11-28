@@ -52,7 +52,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.postme.app.BuildConfig
@@ -268,8 +267,6 @@ private fun PostMeRoot(vm: PostMeViewModel = viewModel()) {
                         update.notes.isNotBlank() -> Text(
                             text = update.notes,
                             style = MaterialTheme.typography.bodySmall,
-                            maxLines = 8,
-                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier
                                 .heightIn(max = 200.dp)
                                 .verticalScroll(rememberScrollState())
