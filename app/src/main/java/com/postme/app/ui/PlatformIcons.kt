@@ -14,4 +14,6 @@ fun platformIcon(platform: PlatformType): Int = when (platform) {
     PlatformType.FACEBOOK_PAGE -> R.drawable.ic_platform_facebook
     PlatformType.INSTAGRAM -> R.drawable.ic_platform_instagram
     PlatformType.DEV_TO -> R.drawable.ic_platform_devto
+    PlatformType.LINKEDIN -> R.drawable.ic_platform_linkedin
+    PlatformType.TIKTOK -> R.drawable.ic_platform_tiktok
 }

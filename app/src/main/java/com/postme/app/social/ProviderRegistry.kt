@@ -7,8 +7,10 @@ import com.postme.app.social.providers.DevToProvider
 import com.postme.app.social.providers.DiscordProvider
 import com.postme.app.social.providers.FacebookPageProvider
 import com.postme.app.social.providers.InstagramProvider
+import com.postme.app.social.providers.LinkedInProvider
 import com.postme.app.social.providers.MastodonProvider
 import com.postme.app.social.providers.TelegramProvider
+import com.postme.app.social.providers.TikTokProvider
 import com.postme.app.social.providers.XProvider
 import okhttp3.OkHttpClient
 
@@ -26,7 +28,9 @@ class ProviderRegistry(
         DiscordProvider(client),
         FacebookPageProvider(client),
         InstagramProvider(client),
-        DevToProvider(client)
+        DevToProvider(client),
+        LinkedInProvider(client),
+        TikTokProvider(client)
     ).associateBy { it.platform }
 
     fun get(platform: PlatformType): SocialProvider =

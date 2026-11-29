@@ -17,7 +17,7 @@
 
 ## What PostMe Does
 
-- **Unified Multi-Platform Publishing:** Publish immediately or schedule future posts to **Bluesky, Mastodon, X (Twitter), Telegram, Discord, Facebook Pages, Instagram, and Dev.to** from a single Compose screen.
+- **Unified Multi-Platform Publishing:** Publish immediately or schedule future posts to **Bluesky, Mastodon, X (Twitter), Telegram, Discord, Facebook Pages, Instagram, Dev.to, LinkedIn, and TikTok** from a single Compose screen.
 - **120Hz Swipeable Studio UI:** Clean light-canvas design system with Coral-Orange (`#F25C2A`), Amber (`#F4C414`), Periwinkle (`#6C8AE4`), and Mint (`#3CD070`) schedule cards, stacked upcoming decks, 2x2 post detail grids, and a compact dark bottom navigation bar.
 - **7-Day Calendar Timeline & Bulk CSV Import:** Filter scheduled, published, and failed posts by day or status, inspect full post details, or import entire content calendars via CSV.
 - **Gemini AI Assistant (BYOK):** Generate post drafts, relevant hashtags, and custom AI images directly inside the composer using your own Google Gemini API key.
@@ -104,14 +104,30 @@ PostMe stores all credentials locally inside **Android Keystore (`EncryptedShare
   1. Sign in to **Dev.to** and go to **Settings > Extensions**.
   2. Scroll to **DEV Community API Keys**, enter a description (`PostMe`), and click **Generate API Key**.
 
-### 9. Google Gemini AI (Optional — For AI Studio)
+### 9. LinkedIn
+- **Required Fields:** `OAuth Access Token`, `Author URN (Optional)`
+- **How to Get Keys:**
+  1. Open **LinkedIn Developers** and create an App linked to a LinkedIn Page.
+  2. Under **Products**, request **Share on LinkedIn** and **Sign In with LinkedIn using OpenID Connect**.
+  3. Open **Auth > OAuth 2.0 tools** and generate a token with **`openid`**, **`profile`**, and **`w_member_social`** scopes.
+  4. Paste the Access Token into PostMe (leave Author URN blank for your personal profile, or enter `urn:li:organization:ID` for a Company Page).
+
+### 10. TikTok
+- **Required Fields:** `OAuth Access Token`
+- **How to Get Keys:**
+  1. Open **TikTok for Developers** and create an App.
+  2. Enable **Login Kit** and **Content Posting API** (`user.info.basic`, `video.publish`).
+  3. Authorize your account via OAuth and paste the **User Access Token** into PostMe.
+  4. Configure **Cloudinary** in **Account > Public media host** so local videos/photos get a public URL for TikTok.
+
+### 11. Google Gemini AI (Optional — For AI Studio)
 - **Required Field:** `Gemini API Key` (in **Account > Gemini AI key & model**)
 - **How to Get Key & Verify Model:**
   1. Open **Google AI Studio** and click **Get API key > Create API key**.
   2. Paste the `AIza...` key into **Account > Gemini AI key & model** and tap **Load models**.
   3. Select any available model for your key and tap **Test API & Use Selected Model**. Once the test passes, PostMe locks in that verified model for **Auto post**, **Auto trending hashtags**, and **AI image** generation.
 
-### 10. Cloudinary Public Media Host (Optional — For Local Instagram Image Uploads)
+### 12. Cloudinary Public Media Host (Optional — For Local Instagram & TikTok Uploads)
 - **Required Fields:** `Cloud Name`, `Unsigned Upload Preset` (in **Account > Public media host**)
 - **How to Get Keys:**
   1. Create a free Cloudinary account and copy your **Cloud Name** from the dashboard.
