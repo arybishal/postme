@@ -33,6 +33,8 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.NorthEast
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.AlertDialog
@@ -546,12 +548,119 @@ fun SettingsScreen(
         Spacer(Modifier.height(12.dp))
 
         PostMeCard(padding = 16.dp) {
-            Text("Public media host", style = MaterialTheme.typography.titleSmall)
-            Spacer(Modifier.height(3.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Public media host", style = MaterialTheme.typography.titleSmall)
+                Pill("Instagram & TikTok", PostMeColors.CoralSoft, color = PostMeColors.Coral)
+            }
+            Spacer(Modifier.height(4.dp))
             Text(
-                "Optional. Needed only for Instagram local image uploads.",
+                "Optional. Required only for uploading local photos or videos from your phone to Instagram or TikTok.",
                 style = MaterialTheme.typography.bodySmall
             )
+            Spacer(Modifier.height(10.dp))
+
+            Surface(
+                color = PostMeColors.CoralSoft,
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.MenuBook,
+                                contentDescription = null,
+                                tint = PostMeColors.Coral,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = "Cloudinary Setup Guide",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = PostMeColors.Coral,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Surface(
+                            onClick = {
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(Intent.ACTION_VIEW, Uri.parse("https://console.cloudinary.com/"))
+                                    )
+                                }
+                            },
+                            color = PostMeColors.White,
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier.softPressScale(0.95f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = "Open Console",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = PostMeColors.Coral,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Icon(
+                                    imageVector = Icons.Default.NorthEast,
+                                    contentDescription = null,
+                                    tint = PostMeColors.Coral,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    val cloudinarySteps = listOf(
+                        "Create or sign in to a free Cloudinary account and copy your Cloud Name from the Dashboard.",
+                        "Go to Settings > Upload > Upload presets and tap Add upload preset.",
+                        "Set Signing Mode to Unsigned, save, and paste the preset name below."
+                    )
+                    cloudinarySteps.forEachIndexed { idx, step ->
+                        Row(
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(18.dp)
+                                    .background(PostMeColors.Coral, CircleShape)
+                            ) {
+                                Text(
+                                    text = "${idx + 1}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = PostMeColors.White,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Text(
+                                text = step,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = PostMeColors.Black,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+            }
+
             Spacer(Modifier.height(10.dp))
             TextField(
                 value = cloudName,
