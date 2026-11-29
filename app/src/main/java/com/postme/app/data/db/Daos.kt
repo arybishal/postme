@@ -13,6 +13,9 @@ interface ChannelAccountDao {
     @Query("SELECT * FROM channel_accounts ORDER BY createdAt DESC")
     fun observeAll(): Flow<List<ChannelAccountEntity>>
 
+    @Query("SELECT * FROM channel_accounts ORDER BY createdAt DESC")
+    suspend fun getAll(): List<ChannelAccountEntity>
+
     @Query("SELECT * FROM channel_accounts WHERE isEnabled = 1 ORDER BY createdAt DESC")
     suspend fun getEnabledAccounts(): List<ChannelAccountEntity>
 
@@ -33,6 +36,9 @@ interface ChannelAccountDao {
 interface ScheduledPostDao {
     @Query("SELECT * FROM scheduled_posts ORDER BY scheduledAtMillis ASC, createdAt DESC")
     fun observeAll(): Flow<List<ScheduledPostEntity>>
+
+    @Query("SELECT * FROM scheduled_posts ORDER BY scheduledAtMillis ASC, createdAt DESC")
+    suspend fun getAll(): List<ScheduledPostEntity>
 
     @Query("SELECT * FROM scheduled_posts WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): ScheduledPostEntity?
@@ -62,6 +68,9 @@ interface ScheduledPostDao {
 interface AppLogDao {
     @Query("SELECT * FROM app_logs ORDER BY timestampMillis DESC LIMIT 200")
     fun observeRecent(): Flow<List<AppLogEntity>>
+
+    @Query("SELECT * FROM app_logs ORDER BY timestampMillis DESC")
+    suspend fun getAll(): List<AppLogEntity>
 
     @Insert
     suspend fun insert(log: AppLogEntity)

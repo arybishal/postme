@@ -1,10 +1,15 @@
 package com.postme.app.ui
 
 import android.app.Application
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.postme.app.BuildConfig
 import com.postme.app.PostMeApp
+import com.postme.app.data.backup.BackupManager
+import com.postme.app.data.backup.PostMeBackupPayload
+import com.postme.app.data.backup.toBackup
+import com.postme.app.data.backup.toEntity
 import com.postme.app.data.db.AppLogEntity
 import com.postme.app.data.db.ChannelAccountEntity
 import com.postme.app.data.db.ScheduledPostEntity
@@ -12,6 +17,7 @@ import com.postme.app.data.model.PlatformType
 import com.postme.app.data.model.PostStatus
 import com.postme.app.scheduler.BulkCsvParser
 import com.postme.app.social.ConnectionTestResult
+import com.postme.app.social.GeminiModelInfo
 import com.postme.app.update.UpdateInfo
 import com.postme.app.update.UpdateManager
 import kotlinx.coroutines.Dispatchers
@@ -34,6 +40,15 @@ data class UpdateUiState(
     val downloading: Boolean = false,
     val progress: Int = 0,
     val downloadedFile: File? = null
+)
+
+data class GeminiUiState(
+    val busy: Boolean = false,
+    val models: List<GeminiModelInfo> = emptyList(),
+    val selectedModel: String = "",
+    val verifiedModel: String = "",
+    val lastTestMessage: String? = null,
+    val lastTestSuccess: Boolean = false
 )
 
 class PostMeViewModel(application: Application) : AndroidViewModel(application) {
@@ -61,6 +76,14 @@ class PostMeViewModel(application: Application) : AndroidViewModel(application) 
     private val updateManager = UpdateManager(application, app.httpClient)
     private val _updateState = MutableStateFlow(UpdateUiState())
     val updateState: StateFlow<UpdateUiState> = _updateState.asStateFlow()
+
+    private val _geminiState = MutableStateFlow(
+        GeminiUiState(
+            selectedModel = app.vault.getVerifiedGeminiModel(),
+            verifiedModel = app.vault.getVerifiedGeminiModel()
+        )
+    )
+    val geminiState: StateFlow<GeminiUiState> = _geminiState.asStateFlow()
 
     val providers = app.providerRegistry.all()
 
@@ -229,16 +252,21 @@ class PostMeViewModel(application: Application) : AndroidViewModel(application) 
 
     fun generatePostWithAi(topic: String, onSuccess: (String) -> Unit) {
         viewModelScope.launch {
-            _aiBusy.value = true
             val key = app.vault.getGeminiApiKey()
-            val res = app.geminiService.generatePost(key, topic)
+            val model = app.vault.getVerifiedGeminiModel()
+            if (key.isBlank() || model.isBlank()) {
+                _events.emit("Save and test a Gemini model in Account first")
+                return@launch
+            }
+            _aiBusy.value = true
+            val res = app.geminiService.generatePost(key, topic, model)
             _aiBusy.value = false
             res.onSuccess { text ->
-                logDao.insert(AppLogEntity(level = "INFO", source = "Gemini", message = "Generated post draft"))
+                logDao.insert(AppLogEntity(level = "INFO", source = "Gemini ($model)", message = "Generated post draft"))
                 onSuccess(text)
             }.onFailure { ex ->
                 val msg = ex.message ?: "Gemini post generation failed"
-                logDao.insert(AppLogEntity(level = "ERROR", source = "Gemini", message = msg))
+                logDao.insert(AppLogEntity(level = "ERROR", source = "Gemini ($model)", message = msg))
                 _events.emit(msg)
             }
         }
@@ -246,16 +274,21 @@ class PostMeViewModel(application: Application) : AndroidViewModel(application) 
 
     fun generateHashtagsWithAi(caption: String, onSuccess: (String) -> Unit) {
         viewModelScope.launch {
-            _aiBusy.value = true
             val key = app.vault.getGeminiApiKey()
-            val res = app.geminiService.generateHashtags(key, caption)
+            val model = app.vault.getVerifiedGeminiModel()
+            if (key.isBlank() || model.isBlank()) {
+                _events.emit("Save and test a Gemini model in Account first")
+                return@launch
+            }
+            _aiBusy.value = true
+            val res = app.geminiService.generateHashtags(key, caption, model)
             _aiBusy.value = false
             res.onSuccess { tags ->
-                logDao.insert(AppLogEntity(level = "INFO", source = "Gemini", message = "Generated hashtags"))
+                logDao.insert(AppLogEntity(level = "INFO", source = "Gemini ($model)", message = "Generated trending hashtags"))
                 onSuccess(tags)
             }.onFailure { ex ->
                 val msg = ex.message ?: "Gemini hashtag generation failed"
-                logDao.insert(AppLogEntity(level = "ERROR", source = "Gemini", message = msg))
+                logDao.insert(AppLogEntity(level = "ERROR", source = "Gemini ($model)", message = msg))
                 _events.emit(msg)
             }
         }
@@ -295,6 +328,75 @@ class PostMeViewModel(application: Application) : AndroidViewModel(application) 
             app.vault.saveGeminiApiKey(apiKey)
             logDao.insert(AppLogEntity(level = "INFO", source = "Settings", message = "Updated Gemini API key"))
             _events.emit("Gemini API key saved")
+        }
+    }
+
+    fun fetchGeminiModels(apiKey: String) {
+        viewModelScope.launch {
+            app.vault.saveGeminiApiKey(apiKey)
+            _geminiState.update { it.copy(busy = true, lastTestMessage = null) }
+            val res = app.geminiService.listModels(apiKey)
+            res.onSuccess { models ->
+                val currentVerified = app.vault.getVerifiedGeminiModel()
+                val preferred = when {
+                    currentVerified.isNotBlank() && models.any { it.id == currentVerified } -> currentVerified
+                    else -> models.firstOrNull { it.id.contains("flash", ignoreCase = true) }?.id
+                        ?: models.first().id
+                }
+                _geminiState.update {
+                    it.copy(
+                        busy = false,
+                        models = models,
+                        selectedModel = preferred
+                    )
+                }
+                logDao.insert(AppLogEntity(level = "INFO", source = "Gemini", message = "Fetched ${models.size} models"))
+                _events.emit("Loaded ${models.size} Gemini models")
+            }.onFailure { ex ->
+                val msg = ex.message ?: "Failed to load Gemini models"
+                _geminiState.update {
+                    it.copy(busy = false, lastTestSuccess = false, lastTestMessage = msg)
+                }
+                logDao.insert(AppLogEntity(level = "ERROR", source = "Gemini", message = msg))
+                _events.emit(msg)
+            }
+        }
+    }
+
+    fun selectGeminiModel(modelId: String) {
+        _geminiState.update { it.copy(selectedModel = modelId, lastTestMessage = null) }
+    }
+
+    fun testAndActivateGeminiModel(apiKey: String, modelId: String) {
+        viewModelScope.launch {
+            app.vault.saveGeminiApiKey(apiKey)
+            _geminiState.update { it.copy(busy = true, lastTestMessage = null) }
+            val res = app.geminiService.testModel(apiKey, modelId)
+            res.onSuccess {
+                app.vault.saveVerifiedGeminiModel(modelId)
+                _geminiState.update {
+                    it.copy(
+                        busy = false,
+                        selectedModel = modelId,
+                        verifiedModel = modelId,
+                        lastTestSuccess = true,
+                        lastTestMessage = "Test OK — active model: $modelId"
+                    )
+                }
+                logDao.insert(AppLogEntity(level = "INFO", source = "Gemini", message = "Verified model $modelId"))
+                _events.emit("Test OK! Using $modelId")
+            }.onFailure { ex ->
+                val msg = ex.message ?: "API test failed for $modelId"
+                _geminiState.update {
+                    it.copy(
+                        busy = false,
+                        lastTestSuccess = false,
+                        lastTestMessage = msg
+                    )
+                }
+                logDao.insert(AppLogEntity(level = "ERROR", source = "Gemini", message = "Test failed ($modelId): $msg"))
+                _events.emit(msg)
+            }
         }
     }
 
@@ -362,5 +464,141 @@ class PostMeViewModel(application: Application) : AndroidViewModel(application) 
 
     fun dismissUpdate() {
         _updateState.value = UpdateUiState()
+    }
+
+    fun isOnboardingCompleted(): Boolean = app.vault.isOnboardingCompleted()
+
+    fun completeOnboarding() {
+        app.vault.setOnboardingCompleted(true)
+    }
+
+    fun isAppLockConfigured(): Boolean = app.vault.isAppLockConfigured()
+
+    fun isAppLockEnabled(): Boolean = app.vault.isAppLockEnabled()
+
+    fun isBiometricLockEnabled(): Boolean = app.vault.isBiometricLockEnabled()
+
+    fun hasAppLockPasscode(): Boolean = app.vault.hasAppLockPasscode()
+
+    fun saveAppLockPasscode(passcode: String) {
+        viewModelScope.launch {
+            runCatching {
+                app.vault.saveAppLockPasscode(passcode)
+            }.onSuccess {
+                logDao.insert(AppLogEntity(level = "INFO", source = "Security", message = "App lock passcode updated"))
+                _events.emit("App lock enabled")
+            }.onFailure { ex ->
+                _events.emit(ex.message ?: "Could not save passcode")
+            }
+        }
+    }
+
+    fun setAppLockEnabled(enabled: Boolean) {
+        app.vault.setAppLockEnabled(enabled)
+        viewModelScope.launch {
+            _events.emit(if (enabled) "App lock enabled" else "App lock disabled")
+        }
+    }
+
+    fun setBiometricLockEnabled(enabled: Boolean) {
+        app.vault.setBiometricLockEnabled(enabled)
+        if (enabled && !app.vault.isAppLockEnabled()) {
+            app.vault.setAppLockEnabled(true)
+        }
+        viewModelScope.launch {
+            _events.emit(if (enabled) "Fingerprint / Device PIN enabled" else "Fingerprint / Device PIN disabled")
+        }
+    }
+
+    fun verifyAppLockPasscode(passcode: String): Boolean =
+        app.vault.verifyAppLockPasscode(passcode)
+
+    fun clearAppLock() {
+        app.vault.clearAppLock()
+        viewModelScope.launch {
+            _events.emit("App lock cleared")
+        }
+    }
+
+    fun exportEncryptedBackup(uri: Uri, passphrase: String) {
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val allAccounts = accountDao.getAll()
+                    val backupAccounts = allAccounts.map { account ->
+                        account.toBackup(app.vault.getAccountCredentials(account.id))
+                    }
+                    val allPosts = postDao.getAll().map { it.toBackup() }
+                    val allLogs = logDao.getAll().map { it.toBackup() }
+                    val (cloud, preset) = app.vault.getMediaHostConfig()
+                    val payload = PostMeBackupPayload(
+                        geminiApiKey = app.vault.getGeminiApiKey(),
+                        mediaHostCloudName = cloud,
+                        mediaHostUploadPreset = preset,
+                        accounts = backupAccounts,
+                        posts = allPosts,
+                        logs = allLogs
+                    )
+                    app.contentResolver.openOutputStream(uri)?.use { out ->
+                        BackupManager.exportEncryptedZip(payload, passphrase, out)
+                    } ?: error("Could not open destination file")
+                    "${backupAccounts.size} channels, ${allPosts.size} posts"
+                }
+            }
+            result.onSuccess { summary ->
+                logDao.insert(AppLogEntity(level = "INFO", source = "Backup", message = "Exported encrypted ZIP ($summary)"))
+                _events.emit("Encrypted backup exported ($summary)")
+            }.onFailure { ex ->
+                val msg = ex.message ?: "Backup export failed"
+                logDao.insert(AppLogEntity(level = "ERROR", source = "Backup", message = msg))
+                _events.emit(msg)
+            }
+        }
+    }
+
+    fun importEncryptedBackup(uri: Uri, passphrase: String) {
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val payload = app.contentResolver.openInputStream(uri)?.use { input ->
+                        BackupManager.importEncryptedZip(input, passphrase)
+                    } ?: error("Could not open backup file")
+
+                    if (payload.geminiApiKey.isNotBlank()) {
+                        app.vault.saveGeminiApiKey(payload.geminiApiKey)
+                    }
+                    if (payload.mediaHostCloudName.isNotBlank() || payload.mediaHostUploadPreset.isNotBlank()) {
+                        app.vault.saveMediaHostConfig(payload.mediaHostCloudName, payload.mediaHostUploadPreset)
+                    }
+
+                    var restoredAccounts = 0
+                    payload.accounts.forEach { backupAccount ->
+                        val entity = backupAccount.toEntity() ?: return@forEach
+                        app.vault.saveAccountCredentials(entity.id, backupAccount.credentials)
+                        accountDao.upsert(entity)
+                        restoredAccounts++
+                    }
+
+                    val postEntities = payload.posts.map { it.toEntity() }
+                    if (postEntities.isNotEmpty()) {
+                        postDao.upsertAll(postEntities)
+                        postEntities.filter { it.status == PostStatus.SCHEDULED }.forEach { post ->
+                            app.postScheduler.schedule(post.id, post.scheduledAtMillis)
+                        }
+                    }
+
+                    payload.logs.forEach { logDao.insert(it.toEntity()) }
+                    "$restoredAccounts channels, ${postEntities.size} posts"
+                }
+            }
+            result.onSuccess { summary ->
+                logDao.insert(AppLogEntity(level = "INFO", source = "Backup", message = "Restored encrypted ZIP ($summary)"))
+                _events.emit("Restored $summary")
+            }.onFailure { ex ->
+                val msg = ex.message ?: "Backup import failed"
+                logDao.insert(AppLogEntity(level = "ERROR", source = "Backup", message = msg))
+                _events.emit(msg)
+            }
+        }
     }
 }

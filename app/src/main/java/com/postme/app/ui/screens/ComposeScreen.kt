@@ -4,12 +4,18 @@ import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,35 +24,33 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Tag
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
@@ -60,12 +64,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.postme.app.data.db.ChannelAccountEntity
+import com.postme.app.ui.components.IconTile
+import com.postme.app.ui.components.PostMeCard
+import com.postme.app.ui.components.ScreenHeader
+import com.postme.app.ui.components.softPressScale
 import com.postme.app.ui.platformIcon
 import com.postme.app.ui.theme.PostMeColors
 import java.text.SimpleDateFormat
@@ -121,228 +131,304 @@ fun ComposeScreen(
 
     val selectedAccounts = enabledAccounts.filter { it.id in selectedIds }
     val minLimit = selectedAccounts.minOfOrNull { it.platform.maxCharacters } ?: 500
-    val formatter = remember { SimpleDateFormat("MMM d • HH:mm", Locale.getDefault()) }
+    val dateFormatter = remember { SimpleDateFormat("EEE, d MMM", Locale.getDefault()) }
+    val timeFormatter = remember { SimpleDateFormat("hh:mm a", Locale.getDefault()) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(PostMeColors.White)
+            .background(PostMeColors.Canvas)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .padding(horizontal = 18.dp)
+            .animateContentSize(
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMediumLow
+                )
+            )
     ) {
-        Text("Compose", style = MaterialTheme.typography.headlineSmall)
+        ScreenHeader(title = "Compose")
 
-        // Channels
-        Card(
-            colors = CardDefaults.cardColors(containerColor = PostMeColors.SurfaceSubtle),
-            border = BorderStroke(0.8.dp, PostMeColors.Hairline),
-            shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(10.dp)) {
-                Text("Channels", style = MaterialTheme.typography.labelLarge)
-                Spacer(Modifier.height(6.dp))
-                if (enabledAccounts.isEmpty()) {
-                    Text(
-                        "No active channels. Configure one in the Channels tab.",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                } else {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        enabledAccounts.forEach { acct ->
-                            val checked = acct.id in selectedIds
-                            FilterChip(
-                                selected = checked,
-                                onClick = {
-                                    selectedIds = if (checked) selectedIds - acct.id else selectedIds + acct.id
-                                },
-                                label = {
-                                    Text("${acct.platform.displayName} (${acct.handle})", color = PostMeColors.Black)
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        painter = painterResource(platformIcon(acct.platform)),
-                                        contentDescription = acct.platform.displayName,
-                                        tint = Color.Unspecified,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = PostMeColors.Yellow,
-                                    containerColor = PostMeColors.White
-                                ),
-                                border = FilterChipDefaults.filterChipBorder(
-                                    enabled = true,
-                                    selected = checked,
-                                    borderColor = PostMeColors.Hairline,
-                                    selectedBorderColor = PostMeColors.Yellow
+        PostMeCard(padding = 16.dp) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Post to", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    "${selectedAccounts.size} selected",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = PostMeColors.Coral,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            if (enabledAccounts.isEmpty()) {
+                Text(
+                    "No active channels. Connect one in the Channels tab.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            } else {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    enabledAccounts.forEach { account ->
+                        val checked = account.id in selectedIds
+                        val chipBg by animateColorAsState(
+                            targetValue = if (checked) PostMeColors.Coral else PostMeColors.White,
+                            animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                            label = "channelChipBg"
+                        )
+                        val chipText by animateColorAsState(
+                            targetValue = if (checked) PostMeColors.White else PostMeColors.Black,
+                            animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                            label = "channelChipText"
+                        )
+                        Surface(
+                            onClick = {
+                                selectedIds = if (checked) selectedIds - account.id else selectedIds + account.id
+                            },
+                            color = chipBg,
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier.softPressScale(0.95f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    painter = painterResource(platformIcon(account.platform)),
+                                    contentDescription = null,
+                                    tint = Color.Unspecified,
+                                    modifier = Modifier.size(15.dp)
                                 )
-                            )
+                                Text(
+                                    text = account.handle,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = chipText,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                 }
             }
         }
 
-        // Title + Caption + Gemini AI
-        Card(
-            colors = CardDefaults.cardColors(containerColor = PostMeColors.White),
-            border = BorderStroke(0.8.dp, PostMeColors.Hairline),
-            shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    label = { Text("Post Name / Topic", color = PostMeColors.Black) },
-                    placeholder = { Text("Optional title or AI topic", color = PostMeColors.Muted) },
-                    singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = PostMeColors.Black,
-                        unfocusedTextColor = PostMeColors.Black,
-                        focusedBorderColor = PostMeColors.Black,
-                        unfocusedBorderColor = PostMeColors.Hairline,
-                        cursorColor = PostMeColors.Black
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
+        Spacer(Modifier.height(12.dp))
 
-                OutlinedTextField(
-                    value = content,
-                    onValueChange = { content = it },
-                    label = { Text("Caption", color = PostMeColors.Black) },
-                    placeholder = { Text("Write your caption or use Gemini AI below...", color = PostMeColors.Muted) },
-                    minLines = 4,
-                    maxLines = 9,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = PostMeColors.Black,
-                        unfocusedTextColor = PostMeColors.Black,
-                        focusedBorderColor = PostMeColors.Black,
-                        unfocusedBorderColor = PostMeColors.Hairline,
-                        cursorColor = PostMeColors.Black
-                    ),
-                    supportingText = {
-                        val over = content.length > minLimit
-                        Text(
-                            text = "${content.length} / $minLimit",
-                            color = if (over) PostMeColors.ErrorRed else PostMeColors.Muted
-                        )
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                // Gemini AI Tools Strip
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (aiBusy) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                            color = PostMeColors.Black
-                        )
-                    }
-                    AssistChip(
+        PostMeCard(padding = 16.dp) {
+            Text("Content", style = MaterialTheme.typography.titleSmall)
+            Spacer(Modifier.height(10.dp))
+            TextField(
+                value = title,
+                onValueChange = { title = it },
+                placeholder = { Text("Post name or topic", color = PostMeColors.Muted) },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                colors = fieldColors(),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(8.dp))
+            TextField(
+                value = content,
+                onValueChange = { content = it },
+                placeholder = { Text("What do you want to share?", color = PostMeColors.Muted) },
+                minLines = 5,
+                maxLines = 10,
+                shape = RoundedCornerShape(16.dp),
+                colors = fieldColors(),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (content.isNotBlank()) {
+                    ActionPill(
+                        icon = Icons.Default.Tag,
+                        label = if (aiBusy) "Fetching..." else "Auto trending hashtags",
+                        highlighted = true,
                         onClick = {
                             if (!aiBusy) {
-                                onGeneratePost(title.ifBlank { content }) { generated -> content = generated }
-                            }
-                        },
-                        label = { Text("Auto Post", color = PostMeColors.Black) },
-                        leadingIcon = { Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(15.dp), tint = PostMeColors.Black) },
-                        colors = AssistChipDefaults.assistChipColors(containerColor = PostMeColors.YellowSoft),
-                        border = BorderStroke(0.8.dp, PostMeColors.Hairline)
-                    )
-                    AssistChip(
-                        onClick = {
-                            if (!aiBusy) {
-                                onGenerateHashtags(content.ifBlank { title }) { tags ->
-                                    content = if (content.isBlank()) tags else "$content\n\n$tags"
+                                onGenerateHashtags(content) { tags ->
+                                    content = "${content.trimEnd()}\n\n$tags"
                                 }
                             }
-                        },
-                        label = { Text("Hashtags", color = PostMeColors.Black) },
-                        leadingIcon = { Icon(Icons.Default.Tag, contentDescription = null, modifier = Modifier.size(15.dp), tint = PostMeColors.Black) },
-                        colors = AssistChipDefaults.assistChipColors(containerColor = PostMeColors.White),
-                        border = BorderStroke(0.8.dp, PostMeColors.Hairline)
+                        }
                     )
-                    AssistChip(
-                        onClick = {
-                            if (!aiBusy) {
-                                onGenerateImage(title.ifBlank { content }) { uri -> mediaUri = uri }
-                            }
-                        },
-                        label = { Text("AI Image", color = PostMeColors.Black) },
-                        leadingIcon = { Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(15.dp), tint = PostMeColors.Black) },
-                        colors = AssistChipDefaults.assistChipColors(containerColor = PostMeColors.White),
-                        border = BorderStroke(0.8.dp, PostMeColors.Hairline)
+                } else {
+                    Spacer(Modifier.size(1.dp))
+                }
+                Text(
+                    text = "${content.length} / $minLimit",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (content.length > minLimit) PostMeColors.ErrorRed else PostMeColors.Muted
+                )
+            }
+
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (aiBusy) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = PostMeColors.Coral
                     )
                 }
+                ActionPill(
+                    icon = Icons.Default.AutoAwesome,
+                    label = "Auto post",
+                    highlighted = true,
+                    onClick = {
+                        if (!aiBusy) {
+                            onGeneratePost(title.ifBlank { content }) { generated -> content = generated }
+                        }
+                    }
+                )
+                ActionPill(
+                    icon = Icons.Default.Tag,
+                    label = "Trending tags",
+                    onClick = {
+                        if (!aiBusy) {
+                            onGenerateHashtags(content.ifBlank { title }) { tags ->
+                                content = if (content.isBlank()) tags else "${content.trimEnd()}\n\n$tags"
+                            }
+                        }
+                    }
+                )
+                ActionPill(
+                    icon = Icons.Default.Image,
+                    label = "AI image",
+                    onClick = {
+                        if (!aiBusy) {
+                            onGenerateImage(title.ifBlank { content }) { uri -> mediaUri = uri }
+                        }
+                    }
+                )
+            }
+        }
 
-                // Media Attachment (Image / Video)
+        Spacer(Modifier.height(12.dp))
+
+        PostMeCard(padding = 16.dp) {
+            Text("Media", style = MaterialTheme.typography.titleSmall)
+            Spacer(Modifier.height(10.dp))
+            if (mediaUri == null) {
+                Surface(
+                    onClick = {
+                        mediaPicker.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+                        )
+                    },
+                    color = PostMeColors.White,
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .softPressScale(0.98f)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        IconTile(Icons.Default.Image, contentDescription = null)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Add image or video", style = MaterialTheme.typography.titleSmall)
+                            Text("Optional attachment", style = MaterialTheme.typography.labelSmall, color = PostMeColors.Muted)
+                        }
+                        Icon(
+                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = PostMeColors.Muted,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            } else {
                 Row(
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    OutlinedButton(
-                        onClick = {
-                            mediaPicker.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
-                            )
-                        },
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = PostMeColors.Black),
-                        border = BorderStroke(0.8.dp, PostMeColors.Hairline),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(16.dp), tint = PostMeColors.Black)
-                        Spacer(Modifier.size(6.dp))
-                        Text(if (mediaUri == null) "Attach Image / Video" else "Change Media")
+                    AsyncImage(
+                        model = mediaUri,
+                        contentDescription = "Selected media",
+                        modifier = Modifier
+                            .size(64.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Media attached", style = MaterialTheme.typography.titleSmall)
+                        TextButton(
+                            onClick = {
+                                mediaPicker.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+                                )
+                            },
+                            contentPadding = PaddingValues(0.dp)
+                        ) {
+                            Text("Change", color = PostMeColors.Coral, fontWeight = FontWeight.SemiBold)
+                        }
                     }
-
-                    if (mediaUri != null) {
-                        AsyncImage(
-                            model = mediaUri,
-                            contentDescription = "Selected media",
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                        )
-                        TextButton(onClick = { mediaUri = null }) {
-                            Text("Remove", color = PostMeColors.ErrorRed)
+                    Surface(
+                        onClick = { mediaUri = null },
+                        color = PostMeColors.White,
+                        shape = CircleShape,
+                        modifier = Modifier
+                            .size(34.dp)
+                            .softPressScale(0.92f)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Default.Close,
+                                contentDescription = "Remove media",
+                                modifier = Modifier.size(16.dp)
+                            )
                         }
                     }
                 }
             }
         }
 
-        // Schedule time selector
-        Surface(
-            color = PostMeColors.SurfaceSubtle,
-            shape = RoundedCornerShape(10.dp),
-            border = BorderStroke(0.8.dp, PostMeColors.Hairline),
-            onClick = { showDatePicker = true },
-            modifier = Modifier.fillMaxWidth()
-        ) {
+        Spacer(Modifier.height(12.dp))
+
+        PostMeCard(padding = 16.dp) {
+            Text("Schedule", style = MaterialTheme.typography.titleSmall)
+            Spacer(Modifier.height(10.dp))
             Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Schedule, contentDescription = null, modifier = Modifier.size(18.dp), tint = PostMeColors.Black)
-                    Spacer(Modifier.size(8.dp))
-                    Text("Schedule Time", style = MaterialTheme.typography.labelLarge)
-                }
-                Text(formatter.format(Date(scheduledMillis)), style = MaterialTheme.typography.bodyMedium)
+                ScheduleRow(
+                    icon = Icons.Default.CalendarMonth,
+                    label = "Date",
+                    value = dateFormatter.format(Date(scheduledMillis)),
+                    onClick = { showDatePicker = true },
+                    modifier = Modifier.weight(1f)
+                )
+                ScheduleRow(
+                    icon = Icons.Default.Schedule,
+                    label = "Time",
+                    value = timeFormatter.format(Date(scheduledMillis)),
+                    onClick = { showTimePicker = true },
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
+
+        Spacer(Modifier.height(16.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -357,15 +443,22 @@ fun ComposeScreen(
                 },
                 colors = ButtonDefaults.outlinedButtonColors(
                     containerColor = PostMeColors.White,
-                    contentColor = PostMeColors.Black
+                    contentColor = PostMeColors.Coral
                 ),
-                border = BorderStroke(1.dp, PostMeColors.Black),
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.weight(1f)
+                border = BorderStroke(1.dp, PostMeColors.CoralBorder),
+                shape = RoundedCornerShape(50),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(50.dp)
+                    .softPressScale(0.97f)
             ) {
-                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(16.dp), tint = PostMeColors.Black)
+                Icon(
+                    Icons.AutoMirrored.Filled.Send,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
                 Spacer(Modifier.size(6.dp))
-                Text("Post Now")
+                Text("Post now", fontWeight = FontWeight.SemiBold)
             }
 
             Button(
@@ -376,17 +469,26 @@ fun ComposeScreen(
                     mediaUri = null
                 },
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = PostMeColors.Yellow,
-                    contentColor = PostMeColors.Black
+                    containerColor = PostMeColors.Coral,
+                    contentColor = PostMeColors.White
                 ),
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.weight(1f)
+                shape = RoundedCornerShape(50),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(50.dp)
+                    .softPressScale(0.97f)
             ) {
-                Icon(Icons.Default.Schedule, contentDescription = null, modifier = Modifier.size(16.dp), tint = PostMeColors.Black)
+                Icon(
+                    Icons.Default.Schedule,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
                 Spacer(Modifier.size(6.dp))
                 Text("Schedule", fontWeight = FontWeight.SemiBold)
             }
         }
+
+        Spacer(Modifier.height(112.dp))
     }
 
     if (showDatePicker) {
@@ -408,10 +510,12 @@ fun ComposeScreen(
                         showDatePicker = false
                         showTimePicker = true
                     }
-                ) { Text("Next", color = PostMeColors.Black) }
+                ) { Text("Next", color = PostMeColors.Coral) }
             },
             dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text("Cancel", color = PostMeColors.Black) }
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text("Cancel", color = PostMeColors.Black)
+                }
             }
         ) {
             DatePicker(state = dateState)
@@ -426,8 +530,9 @@ fun ComposeScreen(
         )
         AlertDialog(
             containerColor = PostMeColors.White,
+            shape = RoundedCornerShape(28.dp),
             onDismissRequest = { showTimePicker = false },
-            title = { Text("Select Time", color = PostMeColors.Black) },
+            title = { Text("Select time", color = PostMeColors.Black) },
             text = { TimePicker(state = timeState) },
             confirmButton = {
                 Button(
@@ -439,14 +544,95 @@ fun ComposeScreen(
                         showTimePicker = false
                     },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = PostMeColors.Yellow,
-                        contentColor = PostMeColors.Black
-                    )
-                ) { Text("OK") }
+                        containerColor = PostMeColors.Coral,
+                        contentColor = PostMeColors.White
+                    ),
+                    shape = RoundedCornerShape(50)
+                ) { Text("OK", fontWeight = FontWeight.SemiBold) }
             },
             dismissButton = {
-                TextButton(onClick = { showTimePicker = false }) { Text("Cancel", color = PostMeColors.Black) }
+                TextButton(onClick = { showTimePicker = false }) {
+                    Text("Cancel", color = PostMeColors.Black)
+                }
             }
         )
+    }
+}
+
+@Composable
+private fun fieldColors() = TextFieldDefaults.colors(
+    focusedContainerColor = PostMeColors.White,
+    unfocusedContainerColor = PostMeColors.White,
+    focusedIndicatorColor = Color.Transparent,
+    unfocusedIndicatorColor = Color.Transparent,
+    focusedTextColor = PostMeColors.Black,
+    unfocusedTextColor = PostMeColors.Black,
+    cursorColor = PostMeColors.Coral
+)
+
+@Composable
+private fun ActionPill(
+    icon: ImageVector,
+    label: String,
+    highlighted: Boolean = false,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        color = if (highlighted) PostMeColors.CoralSoft else PostMeColors.White,
+        shape = RoundedCornerShape(50),
+        modifier = Modifier.softPressScale(0.95f)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = if (highlighted) PostMeColors.Coral else PostMeColors.Black,
+                modifier = Modifier.size(14.dp)
+            )
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                color = if (highlighted) PostMeColors.Coral else PostMeColors.Black,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+    }
+}
+
+@Composable
+private fun ScheduleRow(
+    icon: ImageVector,
+    label: String,
+    value: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        onClick = onClick,
+        color = PostMeColors.White,
+        shape = RoundedCornerShape(16.dp),
+        modifier = modifier.softPressScale(0.97f)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            IconTile(icon, contentDescription = null, size = 34.dp)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(label, style = MaterialTheme.typography.labelSmall, color = PostMeColors.Muted)
+                Text(
+                    value,
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
     }
 }

@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+  <rect width="1200" height="630" fill="#FFFFFF"/>
+  <!-- Subtle background grid / soft shapes -->
+  <circle cx="1060" cy="110" r="180" fill="#FFF0EB" opacity="0.7"/>
+  <circle cx="140" cy="540" r="150" fill="#F5F6F8"/>
+
+  <!-- Left Editorial Column -->
+  <rect x="72" y="108" width="188" height="36" rx="18" fill="#FFF0EB"/>
+  <text x="166" y="131" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" fill="#F25C2A" text-anchor="middle" letter-spacing="0.8">POSTME STUDIO</text>
+
+  <text x="72" y="210" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="52" font-weight="800" fill="#1A1A1E" letter-spacing="-1">Schedule Every Post.</text>
+  <text x="72" y="272" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="52" font-weight="800" fill="#F25C2A" letter-spacing="-1">Own Every Key.</text>
+
+  <text x="72" y="328" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="20" fill="#8E8E93">Phone-only BYOK Android social scheduler with Gemini AI,</text>
+  <text x="72" y="358" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="20" fill="#8E8E93">120Hz swipeable tabs, mandatory App Lock, and encrypted ZIPs.</text>
+
+  <!-- Feature Pills -->
+  <rect x="72" y="405" width="150" height="42" rx="21" fill="#F5F6F8"/>
+  <text x="147" y="431" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="15" font-weight="600" fill="#1A1A1E" text-anchor="middle">8+ Platforms</text>
+
+  <rect x="234" y="405" width="158" height="42" rx="21" fill="#F5F6F8"/>
+  <text x="313" y="431" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="15" font-weight="600" fill="#1A1A1E" text-anchor="middle">Gemini AI Studio</text>
+
+  <rect x="404" y="405" width="166" height="42" rx="21" fill="#F25C2A"/>
+  <text x="487" y="431" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="15" font-weight="600" fill="#FFFFFF" text-anchor="middle">AES-256 Vault</text>
+
+  <!-- Right Stacked Schedule Cards -->
+  <!-- Card 1: Amber -->
+  <rect x="690" y="96" width="430" height="132" rx="28" fill="#F4C414"/>
+  <text x="722" y="144" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="22" font-weight="700" fill="#1A1A1E">Product Launch Thread</text>
+  <text x="722" y="176" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="15" fill="#1A1A1E" opacity="0.8">09:00 AM • Bluesky, Mastodon, X</text>
+  <circle cx="1074" cy="144" r="22" fill="#FFFFFF"/>
+  <text x="1074" y="151" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#1A1A1E" text-anchor="middle">&#8599;</text>
+
+  <!-- Card 2: Periwinkle -->
+  <rect x="690" y="204" width="430" height="132" rx="28" fill="#6C8AE4"/>
+  <text x="722" y="252" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">Weekly Engineering Note</text>
+  <text x="722" y="284" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="15" fill="#FFFFFF" opacity="0.88">11:30 AM • Dev.to, Telegram, Discord</text>
+  <circle cx="1074" cy="252" r="22" fill="#FFFFFF"/>
+  <text x="1074" y="259" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#1A1A1E" text-anchor="middle">&#8599;</text>
+
+  <!-- Card 3: Mint -->
+  <rect x="690" y="312" width="430" height="132" rx="28" fill="#3CD070"/>
+  <text x="722" y="360" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">Community Reel &amp; Story</text>
+  <text x="722" y="392" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="15" fill="#FFFFFF" opacity="0.9">03:00 PM • Instagram, Facebook</text>
+  <circle cx="1074" cy="360" r="22" fill="#FFFFFF"/>
+  <text x="1074" y="367" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#1A1A1E" text-anchor="middle">&#8599;</text>
+
+  <!-- Card 4: Coral -->
+  <rect x="690" y="420" width="430" height="122" rx="28" fill="#F25C2A"/>
+  <text x="722" y="468" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">Encrypted ZIP Backup</text>
+  <text x="722" y="500" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="15" fill="#FFFFFF" opacity="0.9">AES-256-GCM • Mandatory App Lock</text>
+  <circle cx="1074" cy="468" r="22" fill="#FFFFFF"/>
+  <text x="1074" y="475" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#1A1A1E" text-anchor="middle">&#8599;</text>
+</svg>

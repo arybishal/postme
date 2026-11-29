@@ -3,10 +3,15 @@ package com.postme.app.ui.screens
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,26 +19,33 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.BatterySaver
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Fingerprint
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.filled.Upload
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,17 +53,30 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.postme.app.data.db.AppLogEntity
+import com.postme.app.ui.BiometricHelper
+import com.postme.app.ui.GeminiUiState
+import com.postme.app.ui.components.CoralSwitch
+import com.postme.app.ui.components.IconTile
+import com.postme.app.ui.components.Pill
+import com.postme.app.ui.components.PostMeCard
+import com.postme.app.ui.components.ScreenHeader
+import com.postme.app.ui.components.softPressScale
 import com.postme.app.ui.theme.PostMeColors
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     initialGeminiKey: String,
@@ -63,205 +88,552 @@ fun SettingsScreen(
     onSaveGeminiKey: (String) -> Unit,
     onSaveMediaHost: (String, String) -> Unit,
     onClearLogs: () -> Unit,
-    onLogsCopied: () -> Unit
+    onLogsCopied: () -> Unit,
+    onExportBackup: (Uri, String) -> Unit,
+    onImportBackup: (Uri, String) -> Unit,
+    initialAppLockEnabled: Boolean = false,
+    initialBiometricEnabled: Boolean = false,
+    initialHasPasscode: Boolean = false,
+    onSaveLockPasscode: (String) -> Unit = {},
+    onToggleAppLock: (Boolean) -> Unit = {},
+    onToggleBiometricLock: (Boolean) -> Unit = {},
+    onClearAppLock: () -> Unit = {},
+    onLockNow: () -> Unit = {},
+    geminiState: GeminiUiState = GeminiUiState(),
+    onFetchGeminiModels: (String) -> Unit = {},
+    onSelectGeminiModel: (String) -> Unit = {},
+    onTestGeminiModel: (String, String) -> Unit = { _, _ -> }
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     var geminiKey by remember { mutableStateOf(initialGeminiKey) }
     var cloudName by remember { mutableStateOf(initialMediaHost.first) }
     var uploadPreset by remember { mutableStateOf(initialMediaHost.second) }
-    val formatter = remember { SimpleDateFormat("MM-dd HH:mm:ss", Locale.getDefault()) }
+    val formatter = remember { SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()) }
+    val fileDateFormatter = remember { SimpleDateFormat("yyyyMMdd-HHmm", Locale.getDefault()) }
+
+    var pendingExportPassphrase by remember { mutableStateOf<String?>(null) }
+    var pendingImportUri by remember { mutableStateOf<Uri?>(null) }
+    var showExportDialog by remember { mutableStateOf(false) }
+    var showImportDialog by remember { mutableStateOf(false) }
+    var showSetPasscodeDialog by remember { mutableStateOf(false) }
+
+    var appLockEnabled by remember(initialAppLockEnabled) { mutableStateOf(initialAppLockEnabled) }
+    var biometricEnabled by remember(initialBiometricEnabled) { mutableStateOf(initialBiometricEnabled) }
+    var hasPasscode by remember(initialHasPasscode) { mutableStateOf(initialHasPasscode) }
+    val deviceAuthAvailable = remember(context) { BiometricHelper.isDeviceAuthAvailable(context) }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/zip")
+    ) { uri ->
+        val pass = pendingExportPassphrase
+        pendingExportPassphrase = null
+        if (uri != null && !pass.isNullOrBlank()) {
+            onExportBackup(uri, pass)
+        }
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            pendingImportUri = uri
+            showImportDialog = true
+        }
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(PostMeColors.White)
+            .background(PostMeColors.Canvas)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .padding(horizontal = 18.dp)
     ) {
-        Text("Settings & Logs", style = MaterialTheme.typography.headlineSmall)
+        ScreenHeader(title = "Account")
 
-        // Gemini API Key
-        Card(
-            colors = CardDefaults.cardColors(containerColor = PostMeColors.White),
-            border = BorderStroke(0.8.dp, PostMeColors.Hairline),
-            shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Gemini AI API Key", style = MaterialTheme.typography.titleSmall)
-                Text(
-                    "Enables Auto Post, Hashtag generation, and AI Image generation in Compose.",
-                    style = MaterialTheme.typography.bodySmall
-                )
-                OutlinedTextField(
-                    value = geminiKey,
-                    onValueChange = { geminiKey = it },
-                    label = { Text("Gemini API Key", color = PostMeColors.Black) },
-                    placeholder = { Text("AIza...", color = PostMeColors.Muted) },
-                    visualTransformation = PasswordVisualTransformation(),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = PostMeColors.Black,
-                        unfocusedTextColor = PostMeColors.Black,
-                        focusedBorderColor = PostMeColors.Black,
-                        unfocusedBorderColor = PostMeColors.Hairline
-                    ),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Button(
-                    onClick = { onSaveGeminiKey(geminiKey) },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = PostMeColors.Yellow,
-                        contentColor = PostMeColors.Black
-                    ),
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.fillMaxWidth()
+        PostMeCard(padding = 16.dp) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(52.dp)
+                        .background(PostMeColors.Coral, CircleShape)
                 ) {
-                    Text("Save Gemini Key")
+                    Text(
+                        "PM",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = PostMeColors.White,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("PostMe Studio", style = MaterialTheme.typography.titleLarge)
+                    Text("Version $currentVersion", style = MaterialTheme.typography.bodySmall)
+                }
+                Pill("BYOK", PostMeColors.CoralSoft, color = PostMeColors.Coral)
             }
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "Bring your own keys. Everything runs on this phone and credentials stay encrypted.",
+                style = MaterialTheme.typography.bodySmall
+            )
         }
 
-        // Cloudinary Media Host
-        Card(
-            colors = CardDefaults.cardColors(containerColor = PostMeColors.White),
-            border = BorderStroke(0.8.dp, PostMeColors.Hairline),
-            shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Public Media Host (Cloudinary)", style = MaterialTheme.typography.titleSmall)
-                Text(
-                    "Optional: required only for Instagram local image uploads.",
-                    style = MaterialTheme.typography.bodySmall
-                )
-                OutlinedTextField(
-                    value = cloudName,
-                    onValueChange = { cloudName = it },
-                    label = { Text("Cloud Name", color = PostMeColors.Black) },
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = PostMeColors.Black,
-                        unfocusedTextColor = PostMeColors.Black,
-                        focusedBorderColor = PostMeColors.Black,
-                        unfocusedBorderColor = PostMeColors.Hairline
-                    ),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = uploadPreset,
-                    onValueChange = { uploadPreset = it },
-                    label = { Text("Unsigned Upload Preset", color = PostMeColors.Black) },
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = PostMeColors.Black,
-                        unfocusedTextColor = PostMeColors.Black,
-                        focusedBorderColor = PostMeColors.Black,
-                        unfocusedBorderColor = PostMeColors.Hairline
-                    ),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+        Spacer(Modifier.height(12.dp))
+
+        PostMeCard(padding = 16.dp) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                IconTile(Icons.Default.Lock, contentDescription = "Encrypted backup")
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Encrypted Backup & Restore", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        "Export or import all posts, schedules, APIs, and social keys in a password-encrypted ZIP.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 OutlinedButton(
-                    onClick = { onSaveMediaHost(cloudName, uploadPreset) },
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = PostMeColors.Black),
-                    border = BorderStroke(0.8.dp, PostMeColors.Hairline),
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    onClick = {
+                        importLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*"))
+                    },
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = PostMeColors.White,
+                        contentColor = PostMeColors.Coral
+                    ),
+                    border = BorderStroke(1.dp, PostMeColors.CoralBorder),
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(46.dp)
+                        .softPressScale(0.97f)
                 ) {
-                    Text("Save Media Host")
+                    Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.size(6.dp))
+                    Text("Import ZIP", fontWeight = FontWeight.SemiBold)
+                }
+                Button(
+                    onClick = { showExportDialog = true },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = PostMeColors.Coral,
+                        contentColor = PostMeColors.White
+                    ),
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(46.dp)
+                        .softPressScale(0.97f)
+                ) {
+                    Icon(Icons.Default.Upload, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.size(6.dp))
+                    Text("Export ZIP", fontWeight = FontWeight.SemiBold)
                 }
             }
         }
 
-        // Battery optimization
-        OutlinedButton(
-            onClick = {
-                val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                    data = Uri.fromParts("package", context.packageName, null)
-                }
-                context.startActivity(intent)
-            },
-            colors = ButtonDefaults.outlinedButtonColors(
-                containerColor = PostMeColors.SurfaceSubtle,
-                contentColor = PostMeColors.Black
-            ),
-            border = BorderStroke(0.8.dp, PostMeColors.Hairline),
-            shape = RoundedCornerShape(10.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Open Battery Optimization Settings")
-        }
+        Spacer(Modifier.height(12.dp))
 
-        // App Logs Viewer + Copy
-        Card(
-            colors = CardDefaults.cardColors(containerColor = PostMeColors.SurfaceSubtle),
-            border = BorderStroke(0.8.dp, PostMeColors.Hairline),
-            shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(12.dp)) {
+        PostMeCard(padding = 16.dp) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                IconTile(Icons.Default.Lock, contentDescription = "App Lock")
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("App Lock & Security", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        "Mandatory protection with mobile number / password and fingerprint / device PIN.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                Pill("Active", PostMeColors.CoralSoft, color = PostMeColors.Coral)
+            }
+
+            if (deviceAuthAvailable) {
+                Spacer(Modifier.height(10.dp))
+                HorizontalDivider(color = PostMeColors.Hairline)
+                Spacer(Modifier.height(8.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("App & Error Logs (${logs.size})", style = MaterialTheme.typography.titleSmall)
-                    Row {
-                        IconButton(
-                            onClick = {
-                                val text = if (logs.isEmpty()) {
-                                    "No logs recorded."
-                                } else {
-                                    logs.joinToString("\n") { log ->
-                                        "[${formatter.format(Date(log.timestampMillis))}] [${log.level}] ${log.source}: ${log.message}"
-                                    }
-                                }
-                                clipboard.setText(AnnotatedString(text))
-                                onLogsCopied()
-                            },
-                            modifier = Modifier.size(34.dp)
-                        ) {
-                            Icon(Icons.Default.ContentCopy, contentDescription = "Copy Logs", tint = PostMeColors.Black, modifier = Modifier.size(18.dp))
+                    IconTile(Icons.Default.Fingerprint, contentDescription = "Biometric lock")
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Fingerprint / Device PIN", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            "Unlock side-by-side using system biometrics",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    CoralSwitch(
+                        checked = biometricEnabled,
+                        onCheckedChange = { enabled ->
+                            if (!enabled && !hasPasscode) {
+                                showSetPasscodeDialog = true
+                            } else {
+                                biometricEnabled = enabled
+                                onToggleBiometricLock(enabled)
+                            }
                         }
-                        IconButton(onClick = onClearLogs, modifier = Modifier.size(34.dp)) {
-                            Icon(Icons.Default.DeleteOutline, contentDescription = "Clear Logs", tint = PostMeColors.Black, modifier = Modifier.size(18.dp))
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = { showSetPasscodeDialog = true },
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = PostMeColors.White,
+                        contentColor = PostMeColors.Coral
+                    ),
+                    border = BorderStroke(1.dp, PostMeColors.CoralBorder),
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(44.dp)
+                        .softPressScale(0.97f)
+                ) {
+                    Text(
+                        if (hasPasscode) "Change Passcode" else "Set Passcode",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                Button(
+                    onClick = onLockNow,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = PostMeColors.NavBarDark,
+                        contentColor = PostMeColors.White
+                    ),
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier
+                        .height(44.dp)
+                        .softPressScale(0.97f)
+                ) {
+                    Text("Lock Now", fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        PostMeCard(padding = 16.dp) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Gemini AI key & model", style = MaterialTheme.typography.titleSmall)
+                if (geminiState.verifiedModel.isNotBlank()) {
+                    Pill(
+                        text = "Verified: ${geminiState.verifiedModel}",
+                        background = PostMeColors.SuccessSoft,
+                        color = PostMeColors.SuccessGreen
+                    )
+                } else {
+                    Pill(
+                        text = "Not tested",
+                        background = PostMeColors.White,
+                        color = PostMeColors.Muted
+                    )
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Load available models for your key, test one, and PostMe will use only the verified model.",
+                style = MaterialTheme.typography.bodySmall
+            )
+            Spacer(Modifier.height(10.dp))
+            TextField(
+                value = geminiKey,
+                onValueChange = { geminiKey = it },
+                placeholder = { Text("AIza...", color = PostMeColors.Muted) },
+                visualTransformation = PasswordVisualTransformation(),
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                colors = settingsFieldColors(),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = { onSaveGeminiKey(geminiKey) },
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = PostMeColors.White,
+                        contentColor = PostMeColors.Coral
+                    ),
+                    border = BorderStroke(1.dp, PostMeColors.CoralBorder),
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(44.dp)
+                        .softPressScale(0.97f)
+                ) {
+                    Text("Save key", fontWeight = FontWeight.SemiBold)
+                }
+                Button(
+                    onClick = { onFetchGeminiModels(geminiKey) },
+                    enabled = !geminiState.busy,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = PostMeColors.Coral,
+                        contentColor = PostMeColors.White
+                    ),
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(44.dp)
+                        .softPressScale(0.97f)
+                ) {
+                    if (geminiState.busy && geminiState.models.isEmpty()) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(14.dp),
+                            strokeWidth = 2.dp,
+                            color = PostMeColors.White
+                        )
+                        Spacer(Modifier.size(6.dp))
+                    }
+                    Text("Load models", fontWeight = FontWeight.SemiBold)
+                }
+            }
+
+            if (geminiState.models.isNotEmpty()) {
+                Spacer(Modifier.height(14.dp))
+                Text(
+                    "Available models (${geminiState.models.size})",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = PostMeColors.Black
+                )
+                Spacer(Modifier.height(8.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    geminiState.models.forEach { model ->
+                        val isSelected = geminiState.selectedModel == model.id
+                        Surface(
+                            onClick = { onSelectGeminiModel(model.id) },
+                            color = if (isSelected) PostMeColors.Coral else PostMeColors.White,
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier.softPressScale(0.95f)
+                        ) {
+                            Text(
+                                text = model.id,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isSelected) PostMeColors.White else PostMeColors.Black,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                            )
                         }
                     }
                 }
+                Spacer(Modifier.height(12.dp))
+                Button(
+                    onClick = {
+                        onTestGeminiModel(geminiKey, geminiState.selectedModel)
+                    },
+                    enabled = !geminiState.busy && geminiState.selectedModel.isNotBlank(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = PostMeColors.NavBarDark,
+                        contentColor = PostMeColors.White
+                    ),
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp)
+                        .softPressScale(0.97f)
+                ) {
+                    if (geminiState.busy) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(14.dp),
+                            strokeWidth = 2.dp,
+                            color = PostMeColors.White
+                        )
+                        Spacer(Modifier.size(8.dp))
+                    }
+                    Text("Test API & Use Selected Model", fontWeight = FontWeight.SemiBold)
+                }
+            }
 
-                Spacer(Modifier.height(6.dp))
-                if (logs.isEmpty()) {
-                    Text("No logs yet. Channel tests, AI calls, and scheduled posts will appear here.", style = MaterialTheme.typography.bodySmall)
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        logs.take(30).forEach { log ->
-                            Surface(
-                                color = PostMeColors.White,
-                                shape = RoundedCornerShape(8.dp),
-                                border = BorderStroke(0.5.dp, PostMeColors.Hairline),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(modifier = Modifier.padding(8.dp)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Text(
-                                            text = "${log.level} • ${log.source}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = if (log.level == "ERROR") PostMeColors.ErrorRed else PostMeColors.Black
-                                        )
-                                        Text(
-                                            text = formatter.format(Date(log.timestampMillis)),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = PostMeColors.Muted
-                                        )
-                                    }
-                                    Spacer(Modifier.height(2.dp))
-                                    Text(log.message, style = MaterialTheme.typography.bodySmall, color = PostMeColors.Black)
+            geminiState.lastTestMessage?.let { statusMsg ->
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = statusMsg,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (geminiState.lastTestSuccess) PostMeColors.SuccessGreen else PostMeColors.ErrorRed
+                )
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        PostMeCard(padding = 16.dp) {
+            Text("Public media host", style = MaterialTheme.typography.titleSmall)
+            Spacer(Modifier.height(3.dp))
+            Text(
+                "Optional. Needed only for Instagram local image uploads.",
+                style = MaterialTheme.typography.bodySmall
+            )
+            Spacer(Modifier.height(10.dp))
+            TextField(
+                value = cloudName,
+                onValueChange = { cloudName = it },
+                placeholder = { Text("Cloud name", color = PostMeColors.Muted) },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                colors = settingsFieldColors(),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(8.dp))
+            TextField(
+                value = uploadPreset,
+                onValueChange = { uploadPreset = it },
+                placeholder = { Text("Unsigned upload preset", color = PostMeColors.Muted) },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                colors = settingsFieldColors(),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(10.dp))
+            Surface(
+                onClick = { onSaveMediaHost(cloudName, uploadPreset) },
+                color = PostMeColors.White,
+                shape = RoundedCornerShape(50),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(46.dp)
+                    .softPressScale(0.97f)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("Save media host", style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        PostMeCard(padding = 14.dp) {
+            SettingRow(
+                icon = Icons.Default.BatterySaver,
+                title = "Battery optimization",
+                subtitle = "Keep scheduled publishing reliable",
+                onClick = {
+                    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                        data = Uri.fromParts("package", context.packageName, null)
+                    }
+                    context.startActivity(intent)
+                }
+            )
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        PostMeCard(padding = 14.dp) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text("App logs", style = MaterialTheme.typography.titleSmall)
+                    Text("${logs.size} entries", style = MaterialTheme.typography.labelSmall, color = PostMeColors.Muted)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CircleButton(
+                        icon = Icons.Default.ContentCopy,
+                        contentDescription = "Copy logs",
+                        onClick = {
+                            val text = if (logs.isEmpty()) {
+                                "No logs recorded."
+                            } else {
+                                logs.joinToString("\n") { log ->
+                                    "[${formatter.format(Date(log.timestampMillis))}] [${log.level}] ${log.source}: ${log.message}"
                                 }
+                            }
+                            clipboard.setText(AnnotatedString(text))
+                            onLogsCopied()
+                        }
+                    )
+                    CircleButton(
+                        icon = Icons.Default.DeleteOutline,
+                        contentDescription = "Clear logs",
+                        onClick = onClearLogs
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+            if (logs.isEmpty()) {
+                Text(
+                    "No logs yet. Channel tests, AI calls, and scheduled posts appear here.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    logs.take(20).forEachIndexed { index, log ->
+                        if (index > 0) {
+                            HorizontalDivider(color = PostMeColors.Hairline)
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .padding(top = 5.dp)
+                                    .size(6.dp)
+                                    .background(
+                                        if (log.level == "ERROR") PostMeColors.ErrorRed else PostMeColors.Coral,
+                                        CircleShape
+                                    )
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        "${log.level} - ${log.source}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (log.level == "ERROR") PostMeColors.ErrorRed else PostMeColors.Muted
+                                    )
+                                    Text(
+                                        formatter.format(Date(log.timestampMillis)),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = PostMeColors.Muted
+                                    )
+                                }
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    log.message,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = PostMeColors.Black,
+                                    maxLines = 3,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
                     }
@@ -269,41 +641,237 @@ fun SettingsScreen(
             }
         }
 
-        // App Updates
-        Card(
-            colors = CardDefaults.cardColors(containerColor = PostMeColors.White),
-            border = BorderStroke(0.8.dp, PostMeColors.Hairline),
-            shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("App Updates", style = MaterialTheme.typography.titleSmall)
-                Text(
-                    "Installed version $currentVersion. PostMe checks for updates when the app opens.",
-                    style = MaterialTheme.typography.bodySmall
-                )
-                OutlinedButton(
-                    onClick = onCheckForUpdate,
-                    enabled = !checkingUpdate,
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = PostMeColors.SurfaceSubtle,
-                        contentColor = PostMeColors.Black
-                    ),
-                    border = BorderStroke(0.8.dp, PostMeColors.Hairline),
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    if (checkingUpdate) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(14.dp),
-                            strokeWidth = 2.dp,
-                            color = PostMeColors.Black
-                        )
-                        Spacer(Modifier.width(8.dp))
-                    }
-                    Text(if (checkingUpdate) "Checking for Updates..." else "Check for Updates")
+        Spacer(Modifier.height(12.dp))
+
+        PostMeCard(padding = 16.dp) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                IconTile(Icons.Default.SystemUpdate, contentDescription = null)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("App updates", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        "Installed version $currentVersion",
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
             }
+            Spacer(Modifier.height(10.dp))
+            Button(
+                onClick = onCheckForUpdate,
+                enabled = !checkingUpdate,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = PostMeColors.Coral,
+                    contentColor = PostMeColors.White,
+                    disabledContainerColor = PostMeColors.CoralSoft,
+                    disabledContentColor = PostMeColors.Muted
+                ),
+                shape = RoundedCornerShape(50),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(46.dp)
+                    .softPressScale(0.97f)
+            ) {
+                if (checkingUpdate) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(14.dp),
+                        strokeWidth = 2.dp,
+                        color = PostMeColors.White
+                    )
+                    Spacer(Modifier.size(8.dp))
+                }
+                Text(
+                    if (checkingUpdate) "Checking for updates..." else "Check for updates",
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "PostMe also checks on launch and installs updates inside the app.",
+                style = MaterialTheme.typography.labelSmall,
+                color = PostMeColors.Muted
+            )
+        }
+
+        Spacer(Modifier.height(112.dp))
+    }
+
+    if (showExportDialog) {
+        BackupPassphraseDialog(
+            title = "Encrypt & Export ZIP",
+            subtitle = "Set a passphrase to encrypt all posts, schedules, API keys, and passwords. Without it, the ZIP cannot be read.",
+            confirmLabel = "Choose file",
+            onDismiss = { showExportDialog = false },
+            onConfirm = { pass ->
+                showExportDialog = false
+                pendingExportPassphrase = pass
+                val stamp = fileDateFormatter.format(Date())
+                exportLauncher.launch("postme-backup-$stamp.zip")
+            }
+        )
+    }
+
+    if (showImportDialog) {
+        BackupPassphraseDialog(
+            title = "Decrypt & Import ZIP",
+            subtitle = "Enter the passphrase used when this PostMe backup ZIP was created.",
+            confirmLabel = "Restore data",
+            onDismiss = {
+                showImportDialog = false
+                pendingImportUri = null
+            },
+            onConfirm = { pass ->
+                val uri = pendingImportUri
+                showImportDialog = false
+                pendingImportUri = null
+                if (uri != null) {
+                    onImportBackup(uri, pass)
+                }
+            }
+        )
+    }
+
+    if (showSetPasscodeDialog) {
+        BackupPassphraseDialog(
+            title = "Set Mobile Number / Password",
+            subtitle = "Enter at least 4 characters (e.g., your mobile number, PIN, or password) to lock PostMe.",
+            confirmLabel = "Save Lock",
+            minLength = 4,
+            onDismiss = { showSetPasscodeDialog = false },
+            onConfirm = { pass ->
+                showSetPasscodeDialog = false
+                hasPasscode = true
+                appLockEnabled = true
+                onSaveLockPasscode(pass)
+            }
+        )
+    }
+}
+
+@Composable
+private fun BackupPassphraseDialog(
+    title: String,
+    subtitle: String,
+    confirmLabel: String,
+    minLength: Int = 1,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    var passphrase by remember { mutableStateOf("") }
+
+    AlertDialog(
+        containerColor = PostMeColors.White,
+        shape = RoundedCornerShape(28.dp),
+        onDismissRequest = onDismiss,
+        title = { Text(title, color = PostMeColors.Black) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(subtitle, style = MaterialTheme.typography.bodySmall)
+                TextField(
+                    value = passphrase,
+                    onValueChange = { passphrase = it },
+                    placeholder = { Text("Enter passphrase", color = PostMeColors.Muted) },
+                    visualTransformation = PasswordVisualTransformation(),
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = PostMeColors.SurfaceSubtle,
+                        unfocusedContainerColor = PostMeColors.SurfaceSubtle,
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                        focusedTextColor = PostMeColors.Black,
+                        unfocusedTextColor = PostMeColors.Black,
+                        cursorColor = PostMeColors.Coral
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onConfirm(passphrase) },
+                enabled = passphrase.trim().length >= minLength,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = PostMeColors.Coral,
+                    contentColor = PostMeColors.White
+                ),
+                shape = RoundedCornerShape(50)
+            ) {
+                Text(confirmLabel, fontWeight = FontWeight.SemiBold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = PostMeColors.Black)
+            }
+        }
+    )
+}
+
+@Composable
+private fun SettingRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        color = Color.Transparent,
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .softPressScale(0.98f)
+    ) {
+        Row(
+            modifier = Modifier.padding(vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            IconTile(icon, contentDescription = null)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleSmall)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall)
+            }
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = PostMeColors.Muted,
+                modifier = Modifier.size(18.dp)
+            )
         }
     }
 }
+
+@Composable
+private fun CircleButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        color = PostMeColors.White,
+        shape = CircleShape,
+        modifier = Modifier
+            .size(32.dp)
+            .softPressScale(0.92f)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription, tint = PostMeColors.Black, modifier = Modifier.size(15.dp))
+        }
+    }
+}
+
+@Composable
+private fun settingsFieldColors() = TextFieldDefaults.colors(
+    focusedContainerColor = PostMeColors.White,
+    unfocusedContainerColor = PostMeColors.White,
+    focusedIndicatorColor = Color.Transparent,
+    unfocusedIndicatorColor = Color.Transparent,
+    focusedTextColor = PostMeColors.Black,
+    unfocusedTextColor = PostMeColors.Black,
+    cursorColor = PostMeColors.Coral
+)

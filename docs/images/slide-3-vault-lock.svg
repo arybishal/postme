@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
+  <rect width="800" height="600" fill="#FFFFFF"/>
+  <rect x="48" y="48" width="704" height="504" rx="36" fill="#3CD070"/>
+  <circle cx="128" cy="132" r="44" fill="#FFFFFF"/>
+  <!-- Lock icon vector -->
+  <rect x="114" y="130" width="28" height="22" rx="5" fill="#F25C2A"/>
+  <path d="M120 130 V122 A8 8 0 0 1 136 122 V130" fill="none" stroke="#F25C2A" stroke-width="4" stroke-linecap="round"/>
+
+  <text x="84" y="222" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#FFFFFF" opacity="0.88" letter-spacing="1.2">03 • ZERO-CLOUD VAULT</text>
+  <text x="84" y="274" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="40" font-weight="800" fill="#FFFFFF">Private &amp; Encrypted</text>
+  <text x="84" y="324" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="21" fill="#FFFFFF" opacity="0.92">Your API keys, social passwords, and encrypted ZIP backups</text>
+  <text x="84" y="354" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="21" fill="#FFFFFF" opacity="0.92">stay locked on your device with mandatory App Lock.</text>
+
+  <rect x="84" y="420" width="168" height="44" rx="22" fill="#FFFFFF"/>
+  <text x="168" y="447" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#1A1A1E" text-anchor="middle">Encrypted ZIP</text>
+
+  <rect x="266" y="420" width="206" height="44" rx="22" fill="#FFFFFF"/>
+  <text x="369" y="447" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#1A1A1E" text-anchor="middle">Mandatory App Lock</text>
+
+  <rect x="486" y="420" width="184" height="44" rx="22" fill="#FFFFFF"/>
+  <text x="578" y="447" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#1A1A1E" text-anchor="middle">On-Device Vault</text>
+</svg>

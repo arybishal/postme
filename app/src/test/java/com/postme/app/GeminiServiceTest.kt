@@ -45,4 +45,48 @@ class GeminiServiceTest {
         val res = service.generateHashtags("", "hello")
         assertTrue(res.isFailure)
     }
+
+    @Test
+    fun `listModels returns only generateContent models`() = runTest {
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setBody(
+                    """
+                    {
+                      "models": [
+                        {
+                          "name": "models/gemini-2.5-flash",
+                          "displayName": "Gemini 2.5 Flash",
+                          "supportedGenerationMethods": ["generateContent"]
+                        },
+                        {
+                          "name": "models/embedding-001",
+                          "displayName": "Embedding 001",
+                          "supportedGenerationMethods": ["embedContent"]
+                        }
+                      ]
+                    }
+                    """.trimIndent()
+                )
+        )
+        val res = service.listModels("fake-key")
+        assertTrue(res.isSuccess)
+        val models = res.getOrThrow()
+        assertEquals(1, models.size)
+        assertEquals("gemini-2.5-flash", models.first().id)
+    }
+
+    @Test
+    fun `testModel hits selected model endpoint`() = runTest {
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setBody("""{"candidates":[{"content":{"parts":[{"text":"OK"}]}}]}""")
+        )
+        val res = service.testModel("fake-key", "gemini-2.5-flash")
+        assertTrue(res.isSuccess)
+        val req = server.takeRequest()
+        assertTrue(req.path.orEmpty().contains("/models/gemini-2.5-flash:generateContent"))
+    }
 }

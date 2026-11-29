@@ -10,29 +10,39 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 object PostMeColors {
+    val Canvas = Color(0xFFFFFFFF)
     val White = Color(0xFFFFFFFF)
-    val SurfaceSubtle = Color(0xFFFAFAFA)
-    val Black = Color(0xFF111111)
-    val Muted = Color(0xFF52525B)
-    val Hairline = Color(0xFFE4E4E7)
-    val Yellow = Color(0xFFFFD400)
-    val YellowSoft = Color(0xFFFFF6C2)
-    val ErrorRed = Color(0xFFD32F2F)
-    val ErrorSoft = Color(0xFFFFEBEE)
-    val SuccessGreen = Color(0xFF1B5E20)
-    val SuccessSoft = Color(0xFFE8F5E9)
+    val SurfaceSubtle = Color(0xFFF5F6F8)
+    val NavBarDark = Color(0xFF1C1C1E)
+    val Black = Color(0xFF1A1A1E)
+    val Muted = Color(0xFF8E8E93)
+    val Hairline = Color(0xFFEFEFF2)
+
+    val Coral = Color(0xFFF25C2A)
+    val CoralSoft = Color(0xFFFFF0EB)
+    val CoralBorder = Color(0xFFF7A991)
+
+    val Amber = Color(0xFFF4C414)
+    val Periwinkle = Color(0xFF6C8AE4)
+    val Mint = Color(0xFF3CD070)
+    val ElectricBlue = Color(0xFF2575FC)
+
+    val ErrorRed = Color(0xFFD93025)
+    val ErrorSoft = Color(0xFFFDECEA)
+    val SuccessGreen = Color(0xFF1E8E3E)
+    val SuccessSoft = Color(0xFFE6F4EA)
 }
 
 private val PostMeColorScheme = lightColorScheme(
-    primary = PostMeColors.Yellow,
-    onPrimary = PostMeColors.Black,
-    primaryContainer = PostMeColors.YellowSoft,
+    primary = PostMeColors.Coral,
+    onPrimary = PostMeColors.White,
+    primaryContainer = PostMeColors.CoralSoft,
     onPrimaryContainer = PostMeColors.Black,
     secondary = PostMeColors.Black,
     onSecondary = PostMeColors.White,
-    secondaryContainer = PostMeColors.YellowSoft,
+    secondaryContainer = PostMeColors.SurfaceSubtle,
     onSecondaryContainer = PostMeColors.Black,
-    background = PostMeColors.White,
+    background = PostMeColors.Canvas,
     onBackground = PostMeColors.Black,
     surface = PostMeColors.White,
     onSurface = PostMeColors.Black,
@@ -47,46 +57,52 @@ private val PostMeColorScheme = lightColorScheme(
 )
 
 private val PostMeTypography = Typography(
+    displaySmall = TextStyle(
+        fontSize = 32.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = (-0.8).sp
+    ),
     headlineSmall = TextStyle(
-        fontSize = 20.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = PostMeColors.Black,
-        letterSpacing = (-0.3).sp
+        fontSize = 22.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = (-0.4).sp
+    ),
+    titleLarge = TextStyle(
+        fontSize = 18.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = (-0.2).sp
     ),
     titleMedium = TextStyle(
-        fontSize = 15.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = PostMeColors.Black
+        fontSize = 16.sp,
+        fontWeight = FontWeight.SemiBold
     ),
     titleSmall = TextStyle(
         fontSize = 14.sp,
-        fontWeight = FontWeight.Medium,
-        color = PostMeColors.Black
+        fontWeight = FontWeight.SemiBold
+    ),
+    bodyLarge = TextStyle(
+        fontSize = 14.sp,
+        lineHeight = 20.sp
     ),
     bodyMedium = TextStyle(
         fontSize = 13.sp,
-        color = PostMeColors.Black,
         lineHeight = 18.sp
     ),
     bodySmall = TextStyle(
         fontSize = 12.sp,
-        color = PostMeColors.Muted,
         lineHeight = 16.sp
     ),
     labelLarge = TextStyle(
-        fontSize = 12.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = PostMeColors.Black
+        fontSize = 13.sp,
+        fontWeight = FontWeight.SemiBold
     ),
     labelMedium = TextStyle(
         fontSize = 11.sp,
-        fontWeight = FontWeight.Medium,
-        color = PostMeColors.Black
+        fontWeight = FontWeight.Medium
     ),
     labelSmall = TextStyle(
         fontSize = 10.sp,
-        fontWeight = FontWeight.Medium,
-        color = PostMeColors.Black
+        fontWeight = FontWeight.Medium
     )
 )
 
