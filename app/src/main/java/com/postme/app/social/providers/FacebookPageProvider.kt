@@ -31,6 +31,15 @@ class FacebookPageProvider(
     override val setupInstructions =
         "Meta Graph API Explorer → Select your Page → generate a Page Access Token with pages_manage_posts & pages_read_engagement."
 
+    override val portalUrl = "https://developers.facebook.com/tools/explorer/"
+
+    override val setupSteps = listOf(
+        "Open Meta Graph API Explorer and select your Meta App.",
+        "Under User or Page, choose Get Page Access Token and select your Facebook Page.",
+        "Add permissions pages_manage_posts and pages_read_engagement, then generate the token.",
+        "Enter your numeric Page ID (from Page About > Page transparency) and Page Access Token."
+    )
+
     override suspend fun testConnection(credentials: Map<String, String>): ConnectionTestResult {
         val pageId = credentials["pageId"].orEmpty().trim()
         val token = credentials["pageAccessToken"].orEmpty().trim()

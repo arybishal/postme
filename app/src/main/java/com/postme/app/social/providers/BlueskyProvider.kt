@@ -35,6 +35,15 @@ class BlueskyProvider(
     override val setupInstructions =
         "Bluesky → Settings → Privacy and Security → App Passwords → Add App Password."
 
+    override val portalUrl = "https://bsky.app/settings/app-passwords"
+
+    override val setupSteps = listOf(
+        "Open Bluesky and go to Settings > Privacy and Security > App Passwords.",
+        "Tap Add App Password, name it PostMe, and tap Next.",
+        "Copy the generated xxxx-xxxx-xxxx-xxxx password (do not use your main password).",
+        "Enter your full handle (e.g. yourname.bsky.social) and App Password below."
+    )
+
     override suspend fun testConnection(credentials: Map<String, String>): ConnectionTestResult {
         val session = createSession(credentials)
             ?: return ConnectionTestResult(false, message = "Authentication failed. Check handle & app password.")

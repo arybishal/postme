@@ -32,6 +32,13 @@ class MastodonProvider(
     override val setupInstructions =
         "Mastodon → Preferences → Development → New Application (scopes: read, write:statuses, write:media) → copy Your access token."
 
+    override val setupSteps = listOf(
+        "Open your Mastodon server (e.g. https://mastodon.social) in a browser.",
+        "Go to Preferences > Development > New Application.",
+        "Name the app PostMe and enable scopes: read, write:statuses, and write:media.",
+        "Click Submit, open the created app, and copy Your access token."
+    )
+
     override suspend fun testConnection(credentials: Map<String, String>): ConnectionTestResult {
         val base = credentials["instanceUrl"].orEmpty().trim().trimEnd('/')
         val token = credentials["accessToken"].orEmpty().trim()

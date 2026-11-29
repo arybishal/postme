@@ -38,6 +38,15 @@ class XProvider(
     override val setupInstructions =
         "X Developer Portal → App → Keys and Tokens → generate Consumer Keys + Access Token & Secret with Read and Write permissions."
 
+    override val portalUrl = "https://developer.x.com/en/portal/dashboard"
+
+    override val setupSteps = listOf(
+        "Open the X Developer Portal and select or create a Project and App.",
+        "Under User authentication settings, enable OAuth 1.0a with Read and Write permissions.",
+        "Go to Keys and Tokens and generate Consumer Keys (API Key & API Secret).",
+        "Under Authentication Tokens, generate Access Token & Secret (must say Read and Write)."
+    )
+
     override suspend fun testConnection(credentials: Map<String, String>): ConnectionTestResult {
         val url = "${apiBaseUrl.trimEnd('/')}/2/users/me"
         val auth = sign("GET", url, credentials)

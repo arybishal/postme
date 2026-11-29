@@ -29,6 +29,14 @@ class DevToProvider(
     override val setupInstructions =
         "Dev.to → Settings → Extensions → DEV Community API Keys → Generate API Key."
 
+    override val portalUrl = "https://dev.to/settings/extensions"
+
+    override val setupSteps = listOf(
+        "Sign in to Dev.to and open Settings > Extensions.",
+        "Scroll to DEV Community API Keys and enter PostMe as the description.",
+        "Click Generate API Key and paste the key below."
+    )
+
     override suspend fun testConnection(credentials: Map<String, String>): ConnectionTestResult {
         val apiKey = credentials["apiKey"].orEmpty().trim()
         if (apiKey.isBlank()) return ConnectionTestResult(false, message = "API Key is required")

@@ -39,6 +39,10 @@ interface SocialProvider {
     val platform: PlatformType
     val credentialFields: List<CredentialField>
     val setupInstructions: String
+    val setupSteps: List<String>
+        get() = listOf(setupInstructions)
+    val portalUrl: String?
+        get() = null
 
     suspend fun testConnection(credentials: Map<String, String>): ConnectionTestResult
 

@@ -32,6 +32,15 @@ class TelegramProvider(
     override val setupInstructions =
         "Create a bot with @BotFather, add it as an admin to your channel/group, and enter the Bot Token + @channel_username or numeric chat ID."
 
+    override val portalUrl = "https://t.me/BotFather"
+
+    override val setupSteps = listOf(
+        "Open Telegram, search for @BotFather, and send /newbot.",
+        "Follow the prompts to name your bot and copy the HTTP API Bot Token.",
+        "Add the bot as an Administrator to your Telegram Channel or Group with Post Messages enabled.",
+        "Enter @channel_username (public) or numeric chat ID (e.g. -1001234567890)."
+    )
+
     override suspend fun testConnection(credentials: Map<String, String>): ConnectionTestResult {
         val token = credentials["botToken"].orEmpty().trim()
         if (token.isBlank()) return ConnectionTestResult(false, message = "Bot token is required")

@@ -30,6 +30,15 @@ class InstagramProvider(
     override val setupInstructions =
         "Instagram Professional Account linked to a FB Page → Meta Graph API Token with instagram_basic & instagram_content_publish. Also configure Cloudinary in Settings for local image uploads."
 
+    override val portalUrl = "https://developers.facebook.com/tools/explorer/"
+
+    override val setupSteps = listOf(
+        "Link your Instagram Professional (Business/Creator) account to a Facebook Page.",
+        "In Meta Graph API Explorer, generate a token with instagram_basic and instagram_content_publish.",
+        "Query /{page-id}?fields=instagram_business_account to copy your numeric IG Business User ID.",
+        "Configure Cloudinary in PostMe Account tab if you want to upload local photos from your phone."
+    )
+
     override suspend fun testConnection(credentials: Map<String, String>): ConnectionTestResult {
         val igId = credentials["igUserId"].orEmpty().trim()
         val token = credentials["accessToken"].orEmpty().trim()

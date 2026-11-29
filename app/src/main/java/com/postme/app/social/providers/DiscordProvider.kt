@@ -29,6 +29,12 @@ class DiscordProvider(
     override val setupInstructions =
         "Discord Channel Settings → Integrations → Webhooks → New Webhook → Copy Webhook URL."
 
+    override val setupSteps = listOf(
+        "Open Discord and tap the gear icon (Edit Channel) on your target channel.",
+        "Go to Integrations > Webhooks and tap New Webhook.",
+        "Tap Copy Webhook URL and paste the full https://discord.com/api/webhooks/... link below."
+    )
+
     override suspend fun testConnection(credentials: Map<String, String>): ConnectionTestResult {
         val url = credentials["webhookUrl"].orEmpty().trim()
         if (!url.startsWith("http")) {
