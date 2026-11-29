@@ -119,10 +119,73 @@ class GeminiService(
             return Result.failure(IllegalStateException("Add your Gemini API key in Account first."))
         }
         val cleanPrompt = prompt.ifBlank { "Minimalist modern social media graphic" }
+
+        // Discover available image models for this API key instead of hardcoding a deprecated model
+        val listReq = Request.Builder()
+            .url("${baseUrl.trimEnd('/')}/models?key=${apiKey.trim()}")
+            .get()
+            .build()
+        val (listCode, listResp) = HttpProviderHelper.execute(client, listReq)
+        if (listCode !in 200..299) {
+            return Result.failure(IllegalStateException("Gemini models error ($listCode): ${listResp.take(180)}"))
+        }
+
+        val modelsArray = HttpProviderHelper.parseJsonObject(listResp)
+            ?.get("models")?.jsonArray
+            ?: return Result.failure(IllegalStateException("No models returned by Gemini API."))
+
+        val predictImagenModels = mutableListOf<String>()
+        val contentImageModels = mutableListOf<String>()
+
+        modelsArray.forEach { el ->
+            val obj = el.jsonObject
+            val id = obj["name"]?.jsonPrimitive?.content?.removePrefix("models/") ?: return@forEach
+            val methods = obj["supportedGenerationMethods"]?.jsonArray
+                ?.mapNotNull { it.jsonPrimitive.content }
+                .orEmpty()
+            val lower = id.lowercase()
+            if ("predict" in methods && lower.contains("imagen")) {
+                predictImagenModels += id
+            } else if ("generateContent" in methods && lower.contains("image")) {
+                contentImageModels += id
+            }
+        }
+
+        val versionRegex = Regex("""(\d+)\.(\d+)""")
+        fun sortLatest(ids: List<String>) = ids.sortedWith(
+            compareByDescending<String> { id ->
+                val m = versionRegex.find(id)
+                val maj = m?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
+                val min = m?.groupValues?.getOrNull(2)?.toIntOrNull() ?: 0
+                maj * 100 + min
+            }.thenBy { it }
+        )
+
+        // Try native Gemini image-generation models (generateContent with IMAGE modality) first or Imagen predict
+        for (modelId in sortLatest(contentImageModels)) {
+            val res = generateImageViaContent(apiKey, modelId, cleanPrompt, outputDir)
+            if (res.isSuccess) return res
+        }
+        for (modelId in sortLatest(predictImagenModels)) {
+            val res = generateImageViaPredict(apiKey, modelId, cleanPrompt, outputDir)
+            if (res.isSuccess) return res
+        }
+
+        return Result.failure(
+            IllegalStateException("No available image generation model for this Gemini API key.")
+        )
+    }
+
+    private suspend fun generateImageViaPredict(
+        apiKey: String,
+        modelId: String,
+        prompt: String,
+        outputDir: File
+    ): Result<String> {
         val payload = buildJsonObject {
             put(
                 "instances",
-                JsonArray(listOf(buildJsonObject { put("prompt", cleanPrompt) }))
+                JsonArray(listOf(buildJsonObject { put("prompt", prompt) }))
             )
             put(
                 "parameters",
@@ -131,7 +194,7 @@ class GeminiService(
         }.toString()
 
         val req = Request.Builder()
-            .url("${baseUrl.trimEnd('/')}/models/imagen-3.0-generate-002:predict?key=${apiKey.trim()}")
+            .url("${baseUrl.trimEnd('/')}/models/$modelId:predict?key=${apiKey.trim()}")
             .post(payload.toRequestBody("application/json".toMediaType()))
             .build()
 
@@ -143,14 +206,67 @@ class GeminiService(
         val json = HttpProviderHelper.parseJsonObject(resp)
         val b64 = json?.get("predictions")?.jsonArray?.firstOrNull()
             ?.jsonObject?.get("bytesBase64Encoded")?.jsonPrimitive?.content
-            ?: return Result.failure(IllegalStateException("No image data returned by Gemini Imagen."))
+            ?: return Result.failure(IllegalStateException("No image data returned by $modelId."))
 
-        return runCatching {
-            if (!outputDir.exists()) outputDir.mkdirs()
-            val file = File(outputDir, "gemini_${System.currentTimeMillis()}.png")
-            file.writeBytes(Base64.getDecoder().decode(b64))
-            Uri.fromFile(file).toString()
+        return saveBase64Image(b64, outputDir)
+    }
+
+    private suspend fun generateImageViaContent(
+        apiKey: String,
+        modelId: String,
+        prompt: String,
+        outputDir: File
+    ): Result<String> {
+        val payload = buildJsonObject {
+            put(
+                "contents",
+                JsonArray(
+                    listOf(
+                        buildJsonObject {
+                            put("parts", JsonArray(listOf(buildJsonObject { put("text", prompt) })))
+                        }
+                    )
+                )
+            )
+            put(
+                "generationConfig",
+                buildJsonObject {
+                    put(
+                        "responseModalities",
+                        JsonArray(listOf(kotlinx.serialization.json.JsonPrimitive("IMAGE")))
+                    )
+                }
+            )
+        }.toString()
+
+        val req = Request.Builder()
+            .url("${baseUrl.trimEnd('/')}/models/$modelId:generateContent?key=${apiKey.trim()}")
+            .post(payload.toRequestBody("application/json".toMediaType()))
+            .build()
+
+        val (code, resp) = HttpProviderHelper.execute(client, req)
+        if (code !in 200..299) {
+            return Result.failure(IllegalStateException("Gemini image error ($code): ${resp.take(180)}"))
         }
+
+        val parts = HttpProviderHelper.parseJsonObject(resp)
+            ?.get("candidates")?.jsonArray?.firstOrNull()
+            ?.jsonObject?.get("content")?.jsonObject
+            ?.get("parts")?.jsonArray
+            ?: return Result.failure(IllegalStateException("No image parts returned by $modelId."))
+
+        val b64 = parts.firstNotNullOfOrNull { part ->
+            part.jsonObject["inlineData"]?.jsonObject?.get("data")?.jsonPrimitive?.content
+        } ?: return Result.failure(IllegalStateException("No inline image data returned by $modelId."))
+
+        return saveBase64Image(b64, outputDir)
+    }
+
+    private fun saveBase64Image(b64: String, outputDir: File): Result<String> = runCatching {
+        if (!outputDir.exists()) outputDir.mkdirs()
+        val file = File(outputDir, "gemini_${System.currentTimeMillis()}.png")
+        file.writeBytes(Base64.getDecoder().decode(b64))
+        Uri.fromFile(file).toString()
     }
 
     private suspend fun generateText(
