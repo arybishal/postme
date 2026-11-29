@@ -336,22 +336,23 @@ class PostMeViewModel(application: Application) : AndroidViewModel(application) 
             app.vault.saveGeminiApiKey(apiKey)
             _geminiState.update { it.copy(busy = true, lastTestMessage = null) }
             val res = app.geminiService.listModels(apiKey)
-            res.onSuccess { models ->
+            res.onSuccess { allModels ->
+                val latestModels = rankLatestGeminiModels(allModels).take(6)
                 val currentVerified = app.vault.getVerifiedGeminiModel()
                 val preferred = when {
-                    currentVerified.isNotBlank() && models.any { it.id == currentVerified } -> currentVerified
-                    else -> models.firstOrNull { it.id.contains("flash", ignoreCase = true) }?.id
-                        ?: models.first().id
+                    currentVerified.isNotBlank() && latestModels.any { it.id == currentVerified } -> currentVerified
+                    else -> latestModels.firstOrNull { it.id.contains("flash", ignoreCase = true) }?.id
+                        ?: latestModels.first().id
                 }
                 _geminiState.update {
                     it.copy(
                         busy = false,
-                        models = models,
+                        models = latestModels,
                         selectedModel = preferred
                     )
                 }
-                logDao.insert(AppLogEntity(level = "INFO", source = "Gemini", message = "Fetched ${models.size} models"))
-                _events.emit("Loaded ${models.size} Gemini models")
+                logDao.insert(AppLogEntity(level = "INFO", source = "Gemini", message = "Loaded top ${latestModels.size} models"))
+                _events.emit("Loaded ${latestModels.size} latest Gemini models")
             }.onFailure { ex ->
                 val msg = ex.message ?: "Failed to load Gemini models"
                 _geminiState.update {
@@ -518,6 +519,32 @@ class PostMeViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             _events.emit("App lock cleared")
         }
+    }
+
+    private fun rankLatestGeminiModels(models: List<GeminiModelInfo>): List<GeminiModelInfo> {
+        val versionRegex = Regex("""(\d+)\.(\d+)""")
+        return models
+            .filterNot { m ->
+                val id = m.id.lowercase()
+                id.contains("tts") || id.contains("audio") || id.contains("robotics")
+            }
+            .ifEmpty { models }
+            .sortedWith(
+                compareByDescending<GeminiModelInfo> { m ->
+                    val match = versionRegex.find(m.id)
+                    val major = match?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
+                    val minor = match?.groupValues?.getOrNull(2)?.toIntOrNull() ?: 0
+                    major * 100 + minor
+                }.thenByDescending { m ->
+                    val id = m.id.lowercase()
+                    when {
+                        id.contains("flash") && !id.contains("lite") && !id.contains("exp") -> 3
+                        id.contains("pro") && !id.contains("exp") -> 2
+                        id.contains("flash") -> 1
+                        else -> 0
+                    }
+                }.thenBy { m -> m.id }
+            )
     }
 
     fun exportEncryptedBackup(uri: Uri, passphrase: String) {

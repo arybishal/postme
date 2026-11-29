@@ -26,10 +26,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.BatterySaver
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Fingerprint
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Upload
@@ -37,6 +39,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -418,60 +422,114 @@ fun SettingsScreen(
             }
 
             if (geminiState.models.isNotEmpty()) {
-                Spacer(Modifier.height(14.dp))
+                var modelMenuExpanded by remember { mutableStateOf(false) }
+                Spacer(Modifier.height(12.dp))
                 Text(
-                    "Available models (${geminiState.models.size})",
+                    "Latest models",
                     style = MaterialTheme.typography.labelLarge,
                     color = PostMeColors.Black
                 )
-                Spacer(Modifier.height(8.dp))
-                FlowRow(
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    geminiState.models.forEach { model ->
-                        val isSelected = geminiState.selectedModel == model.id
+                    Box(modifier = Modifier.weight(1f)) {
                         Surface(
-                            onClick = { onSelectGeminiModel(model.id) },
-                            color = if (isSelected) PostMeColors.Coral else PostMeColors.White,
-                            shape = RoundedCornerShape(50),
-                            modifier = Modifier.softPressScale(0.95f)
+                            onClick = { modelMenuExpanded = true },
+                            color = PostMeColors.White,
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(46.dp)
+                                .softPressScale(0.98f)
                         ) {
-                            Text(
-                                text = model.id,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (isSelected) PostMeColors.White else PostMeColors.Black,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = geminiState.selectedModel.ifBlank { "Select model" },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium,
+                                    color = PostMeColors.Black,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Icon(
+                                    imageVector = Icons.Default.KeyboardArrowDown,
+                                    contentDescription = "Choose Gemini model",
+                                    tint = PostMeColors.Muted,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+
+                        DropdownMenu(
+                            expanded = modelMenuExpanded,
+                            onDismissRequest = { modelMenuExpanded = false },
+                            containerColor = PostMeColors.White,
+                            shape = RoundedCornerShape(18.dp)
+                        ) {
+                            geminiState.models.forEach { model ->
+                                val isSelected = geminiState.selectedModel == model.id
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = model.id,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                            color = if (isSelected) PostMeColors.Coral else PostMeColors.Black
+                                        )
+                                    },
+                                    trailingIcon = if (isSelected) {
+                                        {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = null,
+                                                tint = PostMeColors.Coral,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    } else null,
+                                    onClick = {
+                                        modelMenuExpanded = false
+                                        onSelectGeminiModel(model.id)
+                                    }
+                                )
+                            }
                         }
                     }
-                }
-                Spacer(Modifier.height(12.dp))
-                Button(
-                    onClick = {
-                        onTestGeminiModel(geminiKey, geminiState.selectedModel)
-                    },
-                    enabled = !geminiState.busy && geminiState.selectedModel.isNotBlank(),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = PostMeColors.NavBarDark,
-                        contentColor = PostMeColors.White
-                    ),
-                    shape = RoundedCornerShape(50),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(46.dp)
-                        .softPressScale(0.97f)
-                ) {
-                    if (geminiState.busy) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(14.dp),
-                            strokeWidth = 2.dp,
-                            color = PostMeColors.White
-                        )
-                        Spacer(Modifier.size(8.dp))
+
+                    Button(
+                        onClick = {
+                            onTestGeminiModel(geminiKey, geminiState.selectedModel)
+                        },
+                        enabled = !geminiState.busy && geminiState.selectedModel.isNotBlank(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = PostMeColors.NavBarDark,
+                            contentColor = PostMeColors.White
+                        ),
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier
+                            .height(46.dp)
+                            .softPressScale(0.96f)
+                    ) {
+                        if (geminiState.busy) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(14.dp),
+                                strokeWidth = 2.dp,
+                                color = PostMeColors.White
+                            )
+                            Spacer(Modifier.size(6.dp))
+                        }
+                        Text("Test", fontWeight = FontWeight.SemiBold)
                     }
-                    Text("Test API & Use Selected Model", fontWeight = FontWeight.SemiBold)
                 }
             }
 
